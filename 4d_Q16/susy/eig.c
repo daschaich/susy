@@ -319,8 +319,10 @@ int make_evs(int Nvec, Twist_Fermion **eigVec, double *eigVal, int flag) {
   free(workVecs);
   free(rnorms);
   free(tmpTF);
+
+  ret = primme.stats.numOuterIterations;
   primme_Free(&primme);
-  return primme.stats.numOuterIterations;
+  return ret;
 }
 // -----------------------------------------------------------------
 

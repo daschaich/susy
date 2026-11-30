@@ -279,7 +279,9 @@ int make_evs(int Nvec, matrix ***eigVec, double *eigVal, int flag) {
   free(rnorms);
   for (m = 0; m < NFERMION; m++)
     free(tmpmat[m]);
+
+  ret = primme.stats.numOuterIterations;
   primme_Free(&primme);
-  return primme.stats.numOuterIterations;
+  return ret;
 }
 // -----------------------------------------------------------------
