@@ -126,15 +126,18 @@ int main(int argc, char *argv[]) {
   max_plaq = local_plaquette(&ss_plaq, &st_plaq);      // Prints out MIN_PLAQ
   node0_printf(" %.8g %.8g %.8g\n", ss_plaq, st_plaq, max_plaq);
 
-  // Update plaquette determinants, DmuUmu and Fmunu with smeared links
+  // Update plaquette determinants, DmuUmu, Dmuphi, Dmuvarphi
+  // and Fmunu with smeared links
   compute_plaqdet();
   compute_Uinv();
-  compute_DmuUmu();
+  compute_DmuBos();
   compute_Fmunu();
 #endif
 
   // Main measurements
-  // Plaquette determinant
+  // Plaquette determinant --- update if not done for forces
+  if (doG == 0)
+    compute_plaqdet();
   measure_det();
 
   // Monitor widths of plaquette and plaquette determinant distributions

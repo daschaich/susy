@@ -39,17 +39,13 @@ void setup_rhmc();
 // Helper routines for action and force computations
 void compute_plaqdet();
 void compute_Uinv();
-void compute_DmuUmu();
-void compute_Dmuphi();
-void compute_Dmuvarphi();
-void compute_varphi_phi_commutator();
-void compute_phi_commutator();
-void compute_varphi_commutator();
+void compute_DmuBos();
+void compute_commutators();
 void compute_Fmunu();
 
 // Gaussian random momentum matrices and pseudofermions
 void ranmom();
-void ranmom_phi(); //--edited---
+void ranmom_phi();
 int grsource(Twist_Fermion *source);
 
 // Basic observables

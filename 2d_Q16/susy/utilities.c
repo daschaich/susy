@@ -98,7 +98,7 @@ void compute_plaqdet() {
         if (a < b) {
           printf("DET_DIST %d %d %d %d %.4g %.4g %.4g\n",
                  s->x, s->t, a, b,
-                 plaqdet[a][b][i].real, plaqdet[a][b][i].imag, cabs_sq(&tc1));
+                 plaqdet[a][b][i].real, plaqdet[a][b][i].imag, cabs_sq(&tc));
         }
 #endif
       }
@@ -1531,8 +1531,10 @@ void fermion_op(Twist_Fermion *src, Twist_Fermion *dest, int sign) {
     node0_printf("Error: incorrect sign in fermion_op: %d\n", sign);
     terminate(1);
   }
-  FORALLSITES(i, s)
-    tr_eta[i] = trace(&(site_src[i]));
+  if (doG) {
+    FORALLSITES(i, s)
+      tr_eta[i] = trace(&(site_src[i]));
+  }
 
   // Assemble separate routines for each term in the fermion operator
 #ifdef VP

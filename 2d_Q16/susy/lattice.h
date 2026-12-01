@@ -147,8 +147,8 @@ EXTERN Real one_ov_N;
 EXTERN complex minus1, *tr_eta;
 EXTERN complex *tr_dest, *Tr_Uinv[NUMLINK], *plaqdet[NUMLINK][NUMLINK];
 EXTERN complex *ZWstar[NUMLINK][NUMLINK], *tempdet[NUMLINK][NUMLINK];
-//----edited---
-EXTERN matrix *DmuUmu, *Dmuphi[NUMLINK],*Dmuvarphi[NUMLINK],*vp_commut,*phi_commut,*varphi_commut,*Trm1,*Trm2,*Fmunu[NPLAQ]; // extern ? ----7/9/23-----
+EXTERN matrix *DmuUmu, *Dmuphi[NUMLINK],*Dmuvarphi[NUMLINK];
+EXTERN matrix *vp_comm, *phi_comm, *varphi_comm, *Fmunu[NPLAQ];
 EXTERN matrix *Uinv[NUMLINK], *Udag_inv[NUMLINK], *UpsiU[NUMLINK];
 
 // CG Twist_Fermions

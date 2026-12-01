@@ -23,23 +23,22 @@ void update_u(Real eps) {
 
   FORALLSITES(i, s) {
    FORALLDIR(mu)
-     scalar_mult_sum_matrix(&(s->mom[mu]), eps, &(s->link[mu])); // U_mu(n) = U_mu(n) +eps*mom_mu(n)
+     scalar_mult_sum_matrix(&(s->mom[mu]), eps, &(s->link[mu]));
 
-   scalar_mult_sum_matrix(&(s->mom_phi), eps, &(s->phi));        // phi(n) = phi(n) + eps*mom_phi(n)
-   scalar_mult_sum_matrix(&(s->mom_varphi), eps, &(s->varphi));  // varphi(n) = varphi(n) + eps*mom_varphi(n)
+   scalar_mult_sum_matrix(&(s->mom_phi), eps, &(s->phi));
+   scalar_mult_sum_matrix(&(s->mom_varphi), eps, &(s->varphi));
   }
 
-  // Update plaquette determinants, DmuUmu and Fmunu,phi_commut with new links
+  // Update plaquette determinants, DmuUmu, Dmuhpi, Dmuvarphi,
+  // Fmunu and commutators
   // (Needs to be done before calling gauge_force and scalar_force)
-  compute_plaqdet();
-  compute_Uinv();
-  compute_DmuUmu();
+  if (doG) {
+    compute_plaqdet();
+    compute_Uinv();
+  }
+  compute_DmuBos();
   compute_Fmunu();
-  compute_phi_commutator();
-  compute_varphi_commutator();
-  compute_varphi_phi_commutator();
-  compute_Dmuphi();
-  compute_Dmuvarphi();
+  compute_commutators();
 }
 // -----------------------------------------------------------------
 
@@ -55,12 +54,12 @@ double update_gauge_step(Real eps, Real *norm_phi) {
   node0_printf("gauge %d steps %.4g dt\n", n, eps);
 #endif
 
-  norm = gauge_force(eps * LAMBDA);           //norm =  eps*(f_U[0]+f_U[1]+f_U[2]) = eps*(dS/dU1+....)
+  norm = gauge_force(eps * LAMBDA);
   *norm_phi = scalar_force(eps * LAMBDA);
   for (i = 1; i <= n; i++) {
-    update_u(0.5 * eps);                          // U_mu(n) = U_mu0(n) +eps*mom_mu0(n)
+    update_u(0.5 * eps);
     norm += gauge_force(eps * LAMBDA_MID);
-    *norm_phi += scalar_force(eps * LAMBDA_MID);  //#define LAMBDA 0.193 #define TWO_LAMBDA 0.386 #define LAMBDA_MID 0.614
+    *norm_phi += scalar_force(eps * LAMBDA_MID);
     update_u(0.5 * eps);
     if (i < n) {
       norm += gauge_force(eps * TWO_LAMBDA);
@@ -70,12 +69,8 @@ double update_gauge_step(Real eps, Real *norm_phi) {
       norm += gauge_force(eps * LAMBDA);
       *norm_phi += scalar_force(eps * LAMBDA);
     }
-
-    //edited-----
-
-
   }
-  return (norm / n);                           // average sum of eps*force = eps*(dS/dU1+dS/dU2....)/n
+  return (norm / n);
 }
 // -----------------------------------------------------------------
 
@@ -86,8 +81,8 @@ int update_step(Twist_Fermion **src, Twist_Fermion ***psim) {
   int iters = 0, i_multi0, n;
   Real final_rsq, f_eps, g_eps, tr, tr_phi;
 
-  f_eps = traj_length / (Real)nsteps[0];   // nsteps[0] = fermion step, nsteps[1] = gauge step
-  g_eps = f_eps / (Real)(2.0 * nsteps[1]); // g_eps = traj_length/nstep[0]*nstep[1]
+  f_eps = traj_length / (Real)nsteps[0];
+  g_eps = f_eps / (Real)(2.0 * nsteps[1]);
 
 #ifndef PUREGAUGE
   for (n = 0; n < Nroot; n++) {
@@ -107,7 +102,6 @@ int update_step(Twist_Fermion **src, Twist_Fermion ***psim) {
       max_gf = tr;
     if (tr_phi > max_phif)
       max_phif = tr_phi;
-//  ---------------------------------------------------------------------------------------------------
 
 #ifndef PUREGAUGE
     for (n = 0; n < Nroot; n++) {
@@ -245,15 +239,13 @@ int update() {
       gauge_field_copy(F_OFFSET(old_link[0]), F_OFFSET(link[0]));
       scalar_field_copy(F_OFFSET(old_phi), F_OFFSET(phi));
       scalar_field_copy(F_OFFSET(old_varphi), F_OFFSET(varphi));
-      compute_plaqdet();
-      compute_Uinv();
-      compute_DmuUmu();
+      if (doG) {
+        compute_plaqdet();
+        compute_Uinv();
+      }
+      compute_DmuBos();
       compute_Fmunu();
-      compute_phi_commutator();
-      compute_varphi_commutator();
-      compute_varphi_phi_commutator();
-      compute_Dmuphi();
-      compute_Dmuvarphi();
+      compute_commutators();
     }
     node0_printf("REJECT: delta S = %.4g start S = %.12g end S = %.12g\n",
                  change, startaction, endaction);

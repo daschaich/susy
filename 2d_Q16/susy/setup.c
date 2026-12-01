@@ -135,9 +135,9 @@ void make_fields() {
   size += (Real)(NUMLINK + 6.0 * NPLAQ) * sizeof(complex);
   
   FIELD_ALLOC(DmuUmu, matrix);
-  FIELD_ALLOC(vp_commut, matrix);
-  FIELD_ALLOC(phi_commut, matrix);
-  FIELD_ALLOC(varphi_commut, matrix);
+  FIELD_ALLOC(vp_comm, matrix);
+  FIELD_ALLOC(phi_comm, matrix);
+  FIELD_ALLOC(varphi_comm, matrix);
   FIELD_ALLOC_VEC(Fmunu, matrix, NPLAQ);
   FIELD_ALLOC_VEC(Dmuphi, matrix, NUMLINK);
   FIELD_ALLOC_VEC(Dmuvarphi, matrix, NUMLINK);
@@ -440,15 +440,11 @@ int readin(int prompt) {
   Rwork = malloc(sizeof *Rwork * (3 * NCOL - 2));
   eigs = malloc(sizeof *eigs * NCOL);
 
-  // Compute initial plaqdet, DmuUmu and Fmunu
+  // Compute initial plaqdet, DmuUmu, Dmuphi, Dmuvarphi and Fmunu
   compute_plaqdet();
   compute_Uinv();
-  compute_DmuUmu();
-  compute_Dmuphi();
-  compute_Dmuvarphi();
-  compute_varphi_phi_commutator();
-  compute_phi_commutator();
-  compute_varphi_commutator();
+  compute_DmuBos();
+  compute_commutators();
   compute_Fmunu();
   return 0;
 }

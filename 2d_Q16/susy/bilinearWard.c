@@ -103,7 +103,7 @@ void bilinear_src(Twist_Fermion *g_rand, Twist_Fermion *src, int N) {
 //   Q sum_a tr(eta U_a Ubar_a) = tr(sum_b Dbar_b U_b sum_a U_a Ubar_a)
 //                                 - sum_a tr(eta psi_a Ubar_a)
 // Return total number of iterations
-// Assume compute_DmuUmu() has already been run
+// Assume compute_DmuBos() has already been run
 int bilinearWard() {
   if (nsrc < 1)   // Only run if there are inversions to do
     return 0;

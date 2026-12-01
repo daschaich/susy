@@ -225,22 +225,22 @@ double gauge_force(Real eps) {
 
 
 
- // (1.0) contribution from DmuUmu*phi_commut (DmuUmu,phi_commut defined in action.c) wrt link
+ // (1.0) contribution from DmuUmu*phi_comm (DmuUmu,phi_comm defined in action.c) wrt link
 
  // --------------------------- edited 7/9/2023------------------------------
 
 
   FORALLDIR(mu) {
 
-   tag0[0] = start_gather_field(phi_commut, sizeof(matrix), // start_gather_site/field ?????????????????? field -> pointer, phi_commute defined as pointer in lattice.h
+   tag0[0] = start_gather_field(phi_comm, sizeof(matrix), // start_gather_site/field ?????????????????? field -> pointer, phi_comm defined as pointer in lattice.h
 
-                              goffset[mu], EVENANDODD, gen_pt[0]);// gen_pt[0] = phi_commut(n+mu)
+                              goffset[mu], EVENANDODD, gen_pt[0]);// gen_pt[0] = phi_comm(n+mu)
 
 
     wait_gather(tag0[0]);
     FORALLSITES(i, s) {
 
-      mult_an(&(s->link[mu]), &(phi_commut[i]), &tmat);   // Initialize c= adag*b => tmat_a[n] = U^dag_a(n)PC(n) // a = mu
+      mult_an(&(s->link[mu]), &(phi_comm[i]), &tmat);   // Initialize c= adag*b => tmat_a[n] = U^dag_a(n)PC(n) // a = mu
       mult_na_dif((matrix *)(gen_pt[0][i]), &(s->link[mu]), &tmat); //c=c-a*bdag => tmat_a[n] = U^dag_a(n)PC(n) - PC(n+a)U^dag_a(n)
       scalar_mult_sum_matrix(&tmat, 1.0, &(s->f_U[mu])); // c = c + s * b => f_U[mu] = f_U[mu] + 1.0*U^dag_a(n)PC(n) - PC(n+a)U^dag_a(n)
 
@@ -251,16 +251,16 @@ double gauge_force(Real eps) {
 
   }
 
-  // (2.0) contribution from DmuUmu*varphi_commut (DmuUmu,varphi_commut defined in action.c) wrt link
+  // (2.0) contribution from DmuUmu*varphi_comm (DmuUmu,varphi_comm defined in action.c) wrt link
 
  FORALLDIR(mu) {
-   tag0[0] = start_gather_field(varphi_commut, sizeof(matrix), // start_gather_site/field ?????????????????? field -> pointer, varphi_commute defined as pointer in lattice.h
+   tag0[0] = start_gather_field(varphi_comm, sizeof(matrix), // start_gather_site/field ?????????????????? field -> pointer, varphi_comm defined as pointer in lattice.h
 
-                              goffset[mu], EVENANDODD, gen_pt[0]);// gen_pt[0] = varphi_commut(n+mu)
+                              goffset[mu], EVENANDODD, gen_pt[0]);// gen_pt[0] = varphi_comm(n+mu)
 
     wait_gather(tag0[0]);
     FORALLSITES(i, s) {
-      mult_an(&(s->link[mu]), &(varphi_commut[i]), &tmat);   // Initialize c= adag*b => tmat_a[n] = U^dag_a(n)PC(n) // a = mu
+      mult_an(&(s->link[mu]), &(varphi_comm[i]), &tmat);   // Initialize c= adag*b => tmat_a[n] = U^dag_a(n)PC(n) // a = mu
       mult_na_dif((matrix *)(gen_pt[0][i]), &(s->link[mu]), &tmat); //c=c-a*bdag => tmat_a[n] = U^dag_a(n)PC(n) - PC(n+a)U^dag_a(n)
       scalar_mult_sum_matrix(&tmat, 1.0, &(s->f_U[mu])); // c = c + s * b => f_U[mu] = f_U[mu] + 1.0*U^dag_a(n)PC(n) - PC(n+a)U^dag_a(n)
   }
@@ -378,7 +378,7 @@ double scalar_force(Real eps) {
 
   msg_tag *tag_link, *tag_phi, *tag_varphi;
 
- // (1.0) contribution from 1/2*phi_commut^2, DmuUmu*phi_commut , [phi^bar,phi]*[varphi^bar,varphi],-2|[varphi,phi]|^2  wrt phi
+ // (1.0) contribution from 1/2*phi_comm^2, DmuUmu*phi_comm, [phi^bar,phi]*[varphi^bar,varphi],-2|[varphi,phi]|^2  wrt phi
 
   // Zero force collectors
 
@@ -389,8 +389,8 @@ double scalar_force(Real eps) {
 
 
   FORALLSITES(i, s) {
-      mult_na(&(phi_commut[i]),  &(s->phi), &tmat);   // Initialize c= a*bdag => f_U_a[n] =phi_commut(n)phi^dag(n) // a = mu
-      mult_an_dif(&(s->phi),&(phi_commut[i]),&tmat);  // c=c-adag*b => f_U_a[n] = phi_commut(n)phi^dag(n) - phi^dag(n)phi_commut(n)
+      mult_na(&(phi_comm[i]), &(s->phi), &tmat);   // Initialize c= a*bdag => f_U_a[n] =phi_comm(n)phi^dag(n) // a = mu
+      mult_an_dif(&(s->phi), &(phi_comm[i]), &tmat);  // c=c-adag*b => f_U_a[n] = phi_comm(n)phi^dag(n) - phi^dag(n)phi_comm(n)
       scalar_mult_sum_matrix(&tmat,1.0, &(s->f_phi)); // c = c + s * b => f_U[mu] = f_U[mu] +
 
 
@@ -399,35 +399,35 @@ double scalar_force(Real eps) {
       scalar_mult_sum_matrix(&tmat,1.0, &(s->f_phi)); // c = c + s * b => f_U[mu] = f_U[mu]+
 
 
-      mult_na(&(varphi_commut[i]),  &(s->phi), &tmat);   // Initialize c= a*bdag => f_U_a[n] =phi_commut(n)phi^dag(n) // a = mu
-      mult_an_dif(&(s->phi),&(varphi_commut[i]),&tmat);  // c=c-adag*b => f_U_a[n] = phi_commut(n)phi^dag(n) - phi^dag(n)phi_commut(n)
+      mult_na(&(varphi_comm[i]),  &(s->phi), &tmat);   // Initialize c= a*bdag => f_U_a[n] =phi_comm(n)phi^dag(n) // a = mu
+      mult_an_dif(&(s->phi),&(varphi_comm[i]),&tmat);  // c=c-adag*b => f_U_a[n] = phi_comm(n)phi^dag(n) - phi^dag(n)phi_comm(n)
       scalar_mult_sum_matrix(&tmat,1.0, &(s->f_phi)); // c = c + s * b => f_U[mu] = f_U[mu] +
 
 
-      mult_an(&(vp_commut[i]),&(s->varphi),&tmat);   // Initialize c= a*bdag => f_U_a[n] =phi_commut(n)phi^dag(n) // a = mu
-      mult_na_dif(&(s->varphi),&(vp_commut[i]),&tmat);  // c=c-adag*b => f_U_a[n] = phi_commut(n)phi^dag(n) - phi^dag(n)phi_commut(n)
+      mult_an(&(vp_comm[i]),&(s->varphi),&tmat);   // Initialize c= a*bdag => f_U_a[n] =phi_comm(n)phi^dag(n) // a = mu
+      mult_na_dif(&(s->varphi),&(vp_comm[i]),&tmat);  // c=c-adag*b => f_U_a[n] = phi_comm(n)phi^dag(n) - phi^dag(n)phi_comm(n)
       scalar_mult_sum_matrix(&tmat,2.0, &(s->f_phi)); // c = c + s * b => f_U[mu] = f_U[mu]
 
 
- // (2.0) contribution from 1/2*varphi_commut^2, DmuUmu*varphi_commut,  [phi^bar,phi]*[varphi^bar,varphi], -2|[varphi,phi]|^2 wrt varphi
+ // (2.0) contribution from 1/2*varphi_comm^2, DmuUmu*varphi_comm, [phi^bar,phi]*[varphi^bar,varphi], -2|[varphi,phi]|^2 wrt varphi
   // Zero force collectors
   
 
-      mult_na(&(varphi_commut[i]), &(s->varphi), &tmat);   // Initialize c= a*bdag => f_U_a[n] =varphi_commut(n)varphi^dag(n) // a = mu
-      mult_an_dif(&(s->varphi),&(varphi_commut[i]),&tmat);  // c=c-adag*b => f_U_a[n] = varphi_commut(n)varphi^dag(n) - varphi^dag(n)varphi_commut(n)
-      scalar_mult_sum_matrix(&tmat,1.0, &(s->f_varphi)); // c = c + s * b => f_U[mu] = f_U[mu] +
+      mult_na(&(varphi_comm[i]), &(s->varphi), &tmat);   // Initialize c= a*bdag => f_U_a[n] =varphi_comm(n)varphi^dag(n) // a = mu
+      mult_an_dif(&(s->varphi),&(varphi_comm[i]), &tmat);  // c=c-adag*b => f_U_a[n] = varphi_comm(n)varphi^dag(n) - varphi^dag(n)varphi_comm(n)
+      sum_matrix(&tmat, &(s->f_varphi)); // c = c + s * b => f_U[mu] = f_U[mu] +
 
-      mult_na(&(DmuUmu[i]),&(s->varphi),&tmat);   // Initialize c= adag*b => f_U_a[n] = DmuUmu(n)varphi^dag_a(n) // a = mu
-      mult_an_dif(&(s->varphi),&(DmuUmu[i]), &tmat); //c=c-a*bdag => f_U_a[n] = DmuUmu(n)varphi^dag_a(n) - varphi^dag_a(n)DmuUmu(n)
-      scalar_mult_sum_matrix(&tmat,1.0, &(s->f_varphi)); // c = c + s * b => f_U[mu] = f_U[mu]+
+      mult_na(&(DmuUmu[i]), &(s->varphi), &tmat);   // Initialize c= adag*b => f_U_a[n] = DmuUmu(n)varphi^dag_a(n) // a = mu
+      mult_an_dif(&(s->varphi), &(DmuUmu[i]), &tmat); //c=c-a*bdag => f_U_a[n] = DmuUmu(n)varphi^dag_a(n) - varphi^dag_a(n)DmuUmu(n)
+      sum_matrix(&tmat, &(s->f_varphi)); // c = c + s * b => f_U[mu] = f_U[mu]+
 
-      mult_na(&(phi_commut[i]),  &(s->varphi), &tmat);   // Initialize c= a*bdag => f_U_a[n] =varphi_commut(n)varphi^dag(n) // a = mu
-      mult_an_dif(&(s->varphi),&(phi_commut[i]),&tmat);  // c=c-adag*b => f_U_a[n] = varphi_commut(n)varphi^dag(n) - varphi^dag(n)varphi_commut(n)
-      scalar_mult_sum_matrix(&tmat,1.0, &(s->f_varphi)); // c = c + s * b => f_U[mu] = f_U[mu] +
+      mult_na(&(phi_comm[i]), &(s->varphi), &tmat);   // Initialize c= a*bdag => f_U_a[n] =varphi_comm(n)varphi^dag(n) // a = mu
+      mult_an_dif(&(s->varphi),&(phi_comm[i]),&tmat);  // c=c-adag*b => f_U_a[n] = varphi_comm(n)varphi^dag(n) - varphi^dag(n)varphi_comm(n)
+      sum_matrix(&tmat, &(s->f_varphi)); // c = c + s * b => f_U[mu] = f_U[mu] +
 
-      mult_na(&(s->phi),&(vp_commut[i]),&tmat);   // Initialize c= a*bdag => f_U_a[n] =phi_commut(n)phi^dag(n) // a = mu
-      mult_an_dif(&(vp_commut[i]),&(s->phi),&tmat);  // c=c-adag*b => f_U_a[n] = phi_commut(n)phi^dag(n) - phi^dag(n)phi_commut(n)
-      scalar_mult_sum_matrix(&tmat,2.0, &(s->f_varphi)); // c = c + s * b => f_U[mu] = f_U[mu]
+      mult_na(&(s->phi), &(vp_comm[i]), &tmat);   // Initialize c= a*bdag => f_U_a[n] =phi_comm(n)phi^dag(n) // a = mu
+      mult_an_dif(&(vp_comm[i]),&(s->phi), &tmat);  // c=c-adag*b => f_U_a[n] = phi_comm(n)phi^dag(n) - phi^dag(n)phi_comm(n)
+      scalar_mult_sum_matrix(&tmat, 2.0, &(s->f_varphi)); // c = c + s * b => f_U[mu] = f_U[mu]
   }
 
    // D+ original
@@ -1240,11 +1240,7 @@ void assemble_fermion_force(Twist_Fermion *sol, Twist_Fermion *psol) {
   }
 #endif
 
-
-
 #ifdef SS
-
-
   // T1
 
 //(1)
@@ -1252,9 +1248,6 @@ void assemble_fermion_force(Twist_Fermion *sol, Twist_Fermion *psol) {
   // [zeta -> etab  ]
 
   FORALLSITES(i, s) {
-
-
-
       mult_nn(&(sitez_src[i]),&(siteeb_dest[i]),&(tempmat[i]));
       mult_nn_dif(&(siteeb_dest[i]),&(sitez_src[i]),&(tempmat[i]));
 
@@ -1287,37 +1280,23 @@ void assemble_fermion_force(Twist_Fermion *sol, Twist_Fermion *psol) {
       mult_nn_sum(&(sitezb_src[i]), &(site_dest[i]), &tmat);
       mult_nn_dif(&(site_dest[i]), &(sitezb_src[i]), &tmat);
       scalar_mult_sum_adj_matrix(&tmat, -0.5, &(s->f_varphi));  // s->f_varphi = f_varphi(i) at s/i site structure
-
-
-
     }
 
-
     // T2
-
-
 
 //(2)
   // First calculate SztoSeb
   // [zeta -> zetab  ]
 
    FORALLSITES(i, s) {
-
       mult_nn(&(sitez_src[i]),&(sitezb_dest[i]),&tmat);
       mult_nn_dif(&(sitezb_dest[i]),&(sitez_src[i]),&tmat);
 
-
-
      // 2nd calculate SebtoSz
      // [zetab -> zeta ]
-
-
       mult_nn_sum(&(sitezb_src[i]), &(sitez_dest[i]), &tmat);
       mult_nn_dif(&(sitez_dest[i]), &(sitezb_src[i]), &tmat);
       scalar_mult_sum_matrix(&tmat, 1.0, &(s->f_phi));  // s->f_varphi = f_varphi(i) at s/i site structure
-
-
-
     }
 
 //(3)
@@ -1325,42 +1304,25 @@ void assemble_fermion_force(Twist_Fermion *sol, Twist_Fermion *psol) {
   // [eta -> etab  ]
 
    FORALLSITES(i, s) {
-
       mult_nn(&(site_src[i]),&(siteeb_dest[i]),&tmat);
       mult_nn_dif(&(siteeb_dest[i]),&(site_src[i]),&tmat);
 
-
-
      // 2nd calculate SebtoSz
      // [etab -> eta ]
-
-
       mult_nn_sum(&(siteeb_src[i]), &(site_dest[i]), &tmat);
       mult_nn_dif(&(site_dest[i]), &(siteeb_src[i]), &tmat);
       scalar_mult_sum_adj_matrix(&tmat, -0.5, &(s->f_phi));  // s->f_varphi = f_varphi(i) at s/i site structure
-
-
-
     }
-
-
-
-
-
 #else
-                       // Zero force collectors
+    // Zero force collectors
     FORALLSITES(i, s)
       clear_mat(&(s->f_varphi));
     FORALLSITES(i, s)
       clear_mat(&(s->f_phi));
-
-
 #endif
 
 
 #ifdef VV
-
-
 
   // T1
 
@@ -1757,14 +1719,14 @@ double fermion_force(Real eps, Twist_Fermion *src, Twist_Fermion **sol) {
   register site *s;
   int mu, n;
   double returnit = 0.0;
+  matrix *phifullforce, *varphifullforce;
   matrix **fullforce = malloc(sizeof(matrix*) * NUMLINK);
-  matrix **varphifullforce = malloc(sizeof(matrix*) * 1);
-  matrix **phifullforce = malloc(sizeof(matrix*) * 1);
-  FORALLDIR(mu)
-    fullforce[mu] = Fmunu[mu];    // Use Fmunu for temporary storage
 
-  varphifullforce[0] = varphi_commut;
-  phifullforce[0] = phi_commut ;
+  // Use Fmunu, phi_comm and varphi_comm for temporary storage
+  phifullforce = phi_comm;
+  varphifullforce = varphi_comm;
+  FORALLDIR(mu)
+    fullforce[mu] = Fmunu[mu];    
 
   // Initialize fullforce[mu]
   fermion_op(sol[0], tempTF, PLUS);
@@ -1776,10 +1738,10 @@ double fermion_force(Real eps, Twist_Fermion *src, Twist_Fermion **sol) {
       adjoint(&(s->f_U[mu]), &(fullforce[mu][i]));
   }
 
-    FORALLSITES(i, s){
-      adjoint(&(s->f_varphi), &(varphifullforce[0][i])); //edit
-      adjoint(&(s->f_phi), &(phifullforce[0][i]));
-      }
+  FORALLSITES(i, s){
+    adjoint(&(s->f_varphi), &(varphifullforce[i]));
+    adjoint(&(s->f_phi), &(phifullforce[i]));
+  }
 
   for (n = 1; n < Norder; n++) {
     fermion_op(sol[n], tempTF, PLUS);
@@ -1794,50 +1756,35 @@ double fermion_force(Real eps, Twist_Fermion *src, Twist_Fermion **sol) {
         sum_adj_matrix(&(s->f_U[mu]), &(fullforce[mu][i]));
     }
 
-
     FORALLSITES(i, s){
-       sum_adj_matrix(&(s->f_varphi), &(varphifullforce[0][i])); //edit
-       sum_adj_matrix(&(s->f_phi), &(phifullforce[0][i]));
-
-        }
-
+      sum_adj_matrix(&(s->f_varphi), &(varphifullforce[i]));
+      sum_adj_matrix(&(s->f_phi), &(phifullforce[i]));
+    }
   }
 
   // Update the momentum from the fermion force -- sum or eps
   // Opposite sign as to gauge force,
   // because dS_G / dU = 2F_g while ds_F / dU = -2F_f
   // Move negation here as well, though adjoint remains above
-
   FORALLSITES(i, s) {
     FORALLDIR(mu) {
       scalar_mult_dif_matrix(&(fullforce[mu][i]), eps, &(s->mom[mu]));
       returnit += realtrace(&(fullforce[mu][i]), &(fullforce[mu][i]));
     }
+
+    scalar_mult_dif_matrix(&(phifullforce[i]), eps, &(s->mom_phi));
+    returnit += realtrace(&(phifullforce[i]), &(phifullforce[i]));
+
+    scalar_mult_dif_matrix(&(varphifullforce[i]), eps, &(s->mom_varphi));
+    returnit += realtrace(&(varphifullforce[i]), &(varphifullforce[i]));
   }
-
-
-  FORALLSITES(i, s) {
-    scalar_mult_dif_matrix(&(varphifullforce[0][i]), eps, &(s->mom_varphi));
-    returnit += realtrace(&(varphifullforce[0][i]), &(varphifullforce[0][i]));
-  }
-
-  FORALLSITES(i, s) {
-    scalar_mult_dif_matrix(&(phifullforce[0][i]), eps, &(s->mom_phi));
-    returnit += realtrace(&(phifullforce[0][i]), &(phifullforce[0][i]));
-  }
-
-
-
   g_doublesum(&returnit);
 
   free(fullforce);
-  free(varphifullforce);
-  free(phifullforce);
 
-  // Reset Fmunu, varphi_commutator
+  // Reset Fmunu and commutators
   compute_Fmunu();
-  compute_phi_commutator();
-  compute_varphi_commutator();
+  compute_commutators();
   return (eps * sqrt(returnit) / volume);
 }
 #endif

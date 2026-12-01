@@ -10,36 +10,57 @@
 // -----------------------------------------------------------------
 // For the gauge action and force, compute at each site
 //   sum_mu [U_mu(x) * Udag_mu(x) - Udag_mu(x - mu) * U_mu(x - mu)]
+//           U_mu(x) phi(x + mu) - phi(x) * U_mu(x)
 // Add plaquette determinant contribution if G is non-zero
 // Use tempmat and tempmat2 as temporary storage
-void compute_DmuUmu() {
+void compute_DmuBos() {
   register int i;
   register site *s;
   int mu, nu, j;
   complex tc;
-  msg_tag *mtag0 = NULL;
+  msg_tag *mtag0 = NULL, *mtag1 = NULL, *mtag2 = NULL;
 
   FORALLDIR(mu) {
+    // Gather phi and varphi from above
+    mtag0 = start_gather_site(F_OFFSET(phi), sizeof(matrix),
+                              goffset[mu], EVENANDODD, gen_pt[0]);
+    mtag1 = start_gather_site(F_OFFSET(varphi), sizeof(matrix),
+                              goffset[mu], EVENANDODD, gen_pt[1]);
+
+
     FORALLSITES(i, s) {
-      mult_na(&(s->link[mu]), &(s->link[mu]), &(tempmat[i])); // tempmat[i]= U_mu(i)U_mu_bar(i)
-      mult_an(&(s->link[mu]), &(s->link[mu]), &(tempmat2[i])); // tempmat2[i]= U_mu_bar(i)U_mu(i)
+      mult_na(&(s->link[mu]), &(s->link[mu]), &(tempmat[i]));
+      mult_an(&(s->link[mu]), &(s->link[mu]), &(tempmat2[i]));
     }
 
     // Gather tempmat2 from below
-    mtag0 = start_gather_field(tempmat2, sizeof(matrix),
-                               goffset[mu] + 1, EVENANDODD, gen_pt[0]); //gen_pt[0]= U_mu_bar(i-mu)U_mu(i-mu)
+    mtag2 = start_gather_field(tempmat2, sizeof(matrix),
+                               goffset[mu] + 1, EVENANDODD, gen_pt[2]);
+
     wait_gather(mtag0);
+    wait_gather(mtag1);
+    FORALLSITES(i, s) {
+      mult_nn(&(s->link[mu]), (matrix *)(gen_pt[0][i]), &(Dmuphi[mu][i]));
+      mult_nn_dif(&(s->phi), &(s->link[mu]), &(Dmuphi[mu][i]));
+
+      mult_nn(&(s->link[mu]), (matrix *)(gen_pt[1][i]), &(Dmuvarphi[mu][i]));
+      mult_nn_dif(&(s->varphi), &(s->link[mu]), &(Dmuvarphi[mu][i]));
+    }
+    cleanup_gather(mtag0);
+    cleanup_gather(mtag1);
+
+    wait_gather(mtag2);
     if (mu == 0) {
       FORALLSITES(i, s)        // Initialize
-        sub_matrix(&(tempmat[i]), (matrix *)(gen_pt[0][i]), &(DmuUmu[i])); //DmuUmu(i)= U_0(i)U_mu_bar(i) - U_0_bar(i-0)U_0(i-0)
+        sub_matrix(&(tempmat[i]), (matrix *)(gen_pt[2][i]), &(DmuUmu[i]));
     }
     else {
       FORALLSITES(i, s) {
-        sum_matrix(&(tempmat[i]), &(DmuUmu[i]));   // DmuUmu[i] = DmuUmu[i] + U_mu(i)U_mu_bar(i) = U_0(i)U_mu_bar(i) - U_0_bar(i-0)U_0(i-0) + U_mu(i)U_mu_bar(i)
-        dif_matrix((matrix *)(gen_pt[0][i]), &(DmuUmu[i])); // DmuUmu[i] = DmuUmu[i] - gen_pt[0][i] = U_0(i)U_mu_bar(i) - U_0_bar(i-0)U_0(i-0) + U_mu(i)U_mu_bar(i) - U_mu_bar(i-mu)U_mu(i-mu)
+        sum_matrix(&(tempmat[i]), &(DmuUmu[i]));
+        dif_matrix((matrix *)(gen_pt[2][i]), &(DmuUmu[i]));
       }
     }
-    cleanup_gather(mtag0);
+    cleanup_gather(mtag2);
   }
 
   // Add plaquette determinant contribution if G is non-zero
@@ -72,6 +93,7 @@ void compute_Fmunu() {
   register int i;
   register site *s;
   int mu, nu, index;
+  matrix *mat0, *mat1;
   msg_tag *mtag0 = NULL, *mtag1 = NULL;
 
   FORALLDIR(mu) {
@@ -85,9 +107,10 @@ void compute_Fmunu() {
       wait_gather(mtag0);
       wait_gather(mtag1);
       FORALLSITES(i, s) {
-        mult_nn(&(s->link[mu]), (matrix *)(gen_pt[0][i]), &(Fmunu[index][i]));
-        mult_nn_dif(&(s->link[nu]), (matrix *)(gen_pt[1][i]),
-                    &(Fmunu[index][i]));
+        mat0 = (matrix *)(gen_pt[0][i]);
+        mat1 = (matrix *)(gen_pt[1][i]);
+        mult_nn(&(s->link[mu]), mat0, &(Fmunu[index][i]));
+        mult_nn_dif(&(s->link[nu]), mat1, &(Fmunu[index][i]));
       }
       cleanup_gather(mtag0);
       cleanup_gather(mtag1);
@@ -99,88 +122,20 @@ void compute_Fmunu() {
 
 
 // -----------------------------------------------------------------
-// TODO: Should be able to combine both of these...
-// D+ original
-void compute_Dmuphi() {
-  register int i, mu;
-  register site *s;
-  msg_tag *tag;
-
-  FORALLDIR(mu) {
-    tag = start_gather_site(F_OFFSET(phi), sizeof(matrix),
-                            goffset[mu], EVENANDODD, gen_pt[0]); // phi(n+mu)
-
-    wait_gather(tag);
-    FORALLSITES(i, s) {
-      mult_nn(&(s->link[mu]), (matrix *)(gen_pt[0][i]), &(Dmuphi[mu][i]));
-      mult_nn_dif(&(s->phi), &(s->link[mu]), &(Dmuphi[mu][i]));
-    }
-    cleanup_gather(tag);
-  }
-}
-
-
-//D+ original
-void compute_Dmuvarphi() {
-  register int i, mu;
-  register site *s;
-  msg_tag *tag;
-
-  FORALLDIR(mu) {
-   tag = start_gather_site(F_OFFSET(varphi), sizeof(matrix),
-                              goffset[mu], EVENANDODD, gen_pt[0]);// gen_pt[0] = varphi(n+mu)
-
-    wait_gather(tag);
-      FORALLSITES(i, s) {
-       mult_nn(&(s->link[mu]), (matrix *)(gen_pt[0][i]), &(tempmat[i]));  // c <-- a * b => tempmat[i] = U_mu(i)phi(i+mu)
-       mult_nn(&(s->varphi), &(s->link[mu]),&(tempmat2[i]));                  // c <-- a * b => tempmat2[i] = phi(i)U_mu(i)
-       sub_matrix(&(tempmat[i]), &(tempmat2[i]), &(Dmuvarphi[mu][i]));             // c <-- a - b => Dmuphi[mu][i] = U_mu(n)phi(n+mu) - phi(n)U_mu(n)
-                                                                            // not c <-- c - a - b
-       }
-      cleanup_gather(tag);
-  }
-}
-// -----------------------------------------------------------------
-
-
-
-// -----------------------------------------------------------------
-// TODO: Looks like these could be merged into one that takes a site offset as input...
-// [varphi,phi]
-void compute_varphi_phi_commutator() {
-  register int i;
-  register site *s;
-
-  FORALLSITES(i, s){
-    mult_nn(&(s->varphi),&(s->phi), &(tempmat[i])) ;    // c <-- a * b = varphi(n)phi(n)
-    mult_nn(&(s->phi), &(s->varphi), &(tempmat2[i]));  // c <-- a * b = phi(n)varphi(n)
-    sub_matrix(&(tempmat[i]), &(tempmat2[i]),&(vp_commut[i]));  // c <-- a - b = phi(n)varphi(n) - varphi(n)phi(n)
-  }
-}
-
-
-//----[phi^bar,phi]
-void compute_phi_commutator() {
+// Compute [varphi, phi], [phibar, phi] and [varphibar, varphi]
+void compute_commutators() {
   register int i;
   register site *s;
 
   FORALLSITES(i, s) {
-    mult_an(&(s->phi), &(s->phi), &(phi_commut[i]));
-    mult_na_dif(&(s->phi), &(s->phi), &(phi_commut[i]));
-  }
-}
+    mult_nn(&(s->varphi),&(s->phi), &(vp_comm[i]));
+    mult_nn_dif(&(s->phi), &(s->varphi), &(vp_comm[i]));
 
+    mult_an(&(s->phi), &(s->phi), &(phi_comm[i]));
+    mult_na_dif(&(s->phi), &(s->phi), &(phi_comm[i]));
 
-
-//----[varphi^bar,varphi]
-void compute_varphi_commutator() {
-  register int i;
-  register site *s;
-
-  FORALLSITES(i, s) {
-    mult_an(&(s->varphi), &(s->varphi), &(tempmat[i]));  // c <-- adag * b  = varphi^bar(n)varphi(n)
-    mult_na(&(s->varphi), &(s->varphi), &(tempmat2[i]));  // c <-- a * bdag  = varphi(n)varphi^bar(n)
-    sub_matrix(&(tempmat[i]), &(tempmat2[i]),&(varphi_commut[i]));  // c <-- a - b = varphi^bar(n)varphi(n) - varphi(n)varphi^bar(n)
+    mult_an(&(s->varphi), &(s->varphi), &(varphi_comm[i]));
+    mult_na_dif(&(s->varphi), &(s->varphi), &(varphi_comm[i]));
   }
 }
 // -----------------------------------------------------------------
@@ -234,50 +189,36 @@ double gauge_action(int do_det) {
 // -----------------------------------------------------------------
 // Scalar action
 double scalar_action(int do_det) {
-  register int i;
+  register int i, mu;
   register site *s;
   double s_act = 0.0;
-  int index;
   complex tc;
   matrix tmat, tmat2;
 
-
-  // 1/2 [phi^bar,phi]^2 term
   FORALLSITES(i, s) {
-   mult_nn(&(phi_commut[i]), &(phi_commut[i]), &tmat); // c <-- a * b
-   scalar_mult_matrix(&tmat, 0.5, &tmat);
+    // 1/2 [phibar,phi]^2 term
+    scalar_mult_nn(&(phi_comm[i]), &(phi_comm[i]), 0.5, &tmat);
 
-    // 1/2[varphi^bar,varphi]^2 term
-    mult_nn(&(varphi_commut[i]), &(varphi_commut[i]), &tmat2); // c <-- a * b
-    scalar_mult_sum_matrix(&tmat2, 0.5, &tmat);
+    // 1/2[varphibar, varphi]^2 term
+    scalar_mult_nn_sum(&(varphi_comm[i]), &(varphi_comm[i]), 0.5, &tmat);
 
-    // DmuUmu*[phi^bar,phi] term --->FD + Incorrect force
-    mult_nn(&(DmuUmu[i]),&(phi_commut[i]), &tmat2); // c <-- a * b
-    scalar_mult_sum_matrix(&tmat2, 1.0, &tmat); // c <-- c + s * b
+    // DmuUmu * [phibar, phi] term
+    mult_nn_sum(&(DmuUmu[i]),&(phi_comm[i]), &tmat);
 
-   // DmuUmu*[varphi^bar,varphi] term --->FD + incorrect force
-    mult_nn(&(DmuUmu[i]),&(varphi_commut[i]), &tmat2); // c <-- a * b
-    scalar_mult_sum_matrix(&tmat2, 1.0, &tmat); // c <-- c + s * b
+    // DmuUmu * [varphibar, varphi] term
+    mult_nn_sum(&(DmuUmu[i]), &(varphi_comm[i]), &tmat);
 
-    // -2|Dmuphi|^2 term  --->FD + Incorrect force
-    for (index = 0; index < NUMLINK; index++) {
-      mult_an(&(Dmuphi[index][i]), &(Dmuphi[index][i]), &tmat2); // c <-- adag * b => tmat2 = Dmuphi^bar[index][i]*Dmuphi[index][i]
-      scalar_mult_sum_matrix(&tmat2, 2.0, &tmat); // c <-- c + s * b  => tmat = tmat + Dmuphi^bar[index][i]*Dmuphi[index][i]
+    // -2|Dmuphi|^2 term
+    for (mu = 0; mu < NUMLINK; mu++) {
+      scalar_mult_an_sum(&(Dmuphi[mu][i]), &(Dmuphi[mu][i]), 2.0, &tmat);
+      scalar_mult_an_sum(&(Dmuvarphi[mu][i]), &(Dmuvarphi[mu][i]), 2.0, &tmat);
     }
 
-    // -2|Dmuvarphi|^2 term  --->FD+Incorrect force
-    for (index = 0; index < NUMLINK; index++) {
-      mult_an(&(Dmuvarphi[index][i]), &(Dmuvarphi[index][i]), &tmat2); // c <-- adag * b => tmat2 = Dmuvarphi^bar[index][i]*Dmuvarphi[index][i]
-      scalar_mult_sum_matrix(&tmat2, 2.0, &tmat); // c <-- c + s * b  => tmat = tmat + Dmuvarphi^bar[index][i]*Dmuvarphi[index][i]
-    }
+    // [phibar, phi] * [varphibar, varphi] term
+    mult_nn_sum(&(phi_comm[i]), &(varphi_comm[i]), &tmat);
 
-    // [phi^bar,phi]*[varphi^bar,varphi] term FD + incorrect force
-    mult_nn(&(phi_commut[i]), &(varphi_commut[i]), &tmat2); // c <-- a * b
-    scalar_mult_sum_matrix(&tmat2, 1.0, &tmat);
-
-    // -2|[varphi,phi]|^2 term-----> FD + incorrect Force
-    mult_an(&(vp_commut[i]), &(vp_commut[i]), &tmat2); // c <-- adag * b => tmat2 = Dmuvarphi^bar[index][i]*Dmuvarphi[index][i]
-    scalar_mult_sum_matrix(&tmat2, 2.0, &tmat); // c <-- c + s * b  => tmat = tmat + Dmuvarphi^bar[index][i]*Dmuvarphi[index][i]
+    // -2|[varphi,phi]|^2 term
+    scalar_mult_an_sum(&(vp_comm[i]), &(vp_comm[i]), 2.0, &tmat);
 
     if (do_det == 1) {
       det_project(&tmat, &tmat2);
@@ -285,7 +226,6 @@ double scalar_action(int do_det) {
     }
     else
       tc = trace(&tmat);
-
     s_act += tc.real;
 
 #ifdef DEBUG_CHECK
@@ -322,12 +262,10 @@ double bmass_action() {
       sum += realtrace(&tmat, &tmat);
     }
 
-    // Tr[phi(x)phi^bar(x)]^2
     mult_na(&(s->phi), &(s->phi), &tmat);
     scalar_add_diag(&tmat, -1.0);
     sum += realtrace(&tmat, &tmat);
 
-    // Tr[varphi(x)varphi^bar(x)]^2
     mult_na(&(s->varphi), &(s->varphi), &tmat);
     scalar_add_diag(&tmat, -1.0);
     sum += realtrace(&tmat, &tmat);
@@ -336,9 +274,9 @@ double bmass_action() {
       sum += tr * tr;
     }
           
-    tr = one_ov_N * realtrace(&(s->phi), &(s->phi)) - 1.0 ;
+    tr = one_ov_N * realtrace(&(s->phi), &(s->phi)) - 1.0;
     sum += tr * tr;
-    tr = one_ov_N * realtrace(&(s->varphi), &(s->varphi)) - 1.0 ;
+    tr = one_ov_N * realtrace(&(s->varphi), &(s->varphi)) - 1.0;
     sum += tr * tr;    
 #endif     
   }
@@ -353,9 +291,6 @@ double bmass_action() {
 // -----------------------------------------------------------------
 // Plaquette determinant contribution to the action
 // Assume compute_plaqdet() has already been run
-
-
-//------- to be edited under DR -------
 double det_action() {
   register int i;
   register site *s;

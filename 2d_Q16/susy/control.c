@@ -110,7 +110,9 @@ int main(int argc, char *argv[]) {
     }
     node0_printf("\n");
 
-    // Plaquette determinant
+    // Plaquette determinant --- update if not done for forces
+    if (doG == 0)
+      compute_plaqdet();
     measure_det();
 
     // Monitor widths of plaquette and plaquette determinant distributions
@@ -165,17 +167,8 @@ int main(int argc, char *argv[]) {
       // Update plaqdet, Uinv, DmuUmu and Fmunu with smeared links
       compute_plaqdet();
       compute_Uinv();
-      compute_DmuUmu();
+      compute_DmuBos();
       compute_Fmunu();
-      /*
-      compute_Dmuphi();
-      compute_Dmuvarphi();
-      compute_varphi_phi_commutator();
-      compute_phi_commutator();
-      compute_varphi_commutator();
-      compute_Trm1();
-      compute_Trm2();
-      */
 #endif
 
 #ifdef BILIN
@@ -255,19 +248,11 @@ int main(int argc, char *argv[]) {
           mat_copy(&(UpsiU[dir][i]), &(s->link[dir]));
       }
 
-      // Recompute unsmeared plaqdet, Uinv, DmuUmu and Fmunu
+      // Recompute unsmeared plaqdet, Uinv, DmuUmu, Dmuphi, Dmuvarphi, Fmunu
       compute_plaqdet();
       compute_Uinv();
-      compute_DmuUmu();
+      compute_DmuBos();
       compute_Fmunu();
-      //---edited----
-      /*
-      compute_Dmuphi();
-      compute_Dmuvarphi();
-      compute_varphi_phi_commutator();
-      compute_phi_commutator();
-      compute_varphi_commutator();
-      */
 #endif
     }
     fflush(stdout);
@@ -276,18 +261,6 @@ int main(int argc, char *argv[]) {
 
   // Check: compute final plaquette and bosonic action
   // Reset DmuUmu and Fmunu in case they were smeared above
-  compute_DmuUmu();
-  compute_Fmunu();
-
-  //---edited----
-  /*
-  compute_Dmuphi();
-  compute_Dmuvarphi();
-  compute_varphi_phi_commutator();
-  compute_phi_commutator();
-  compute_varphi_commutator();
-  */
-
   plaquette(&ss_plaq, &st_plaq);
   node0_printf("STOP %.8g %.8g %.8g ",
                ss_plaq, st_plaq, ss_plaq + st_plaq);
