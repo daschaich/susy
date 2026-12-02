@@ -194,17 +194,17 @@ void Dplus(matrix *src[NUMLINK], matrix *dest[NPLAQ]) {
       FORALLSITES(i, s) {
         // Initialize dest[index][i]
         scalar_mult_nn(&(s->link[mu]), (matrix *)(local_pt[flip][0][i]),
-                       s->bc[mu], &(plaq_dest[index][i]));
+                       s->bc[mu], &(dest[index][i]));
 
         // Add or subtract the other three terms
         mult_nn_dif(&(src[nu][i]), (matrix *)(local_pt[flip][1][i]),
-                    &(plaq_dest[index][i]));
+                    &(dest[index][i]));
 
         scalar_mult_nn_dif(&(s->link[nu]), (matrix *)(local_pt[flip][2][i]),
-                           s->bc[nu], &(plaq_dest[index][i]));
+                           s->bc[nu], &(dest[index][i]));
 
         mult_nn_sum(&(src[mu][i]), (matrix *)(local_pt[flip][3][i]),
-                    &(plaq_dest[index][i]));
+                    &(dest[index][i]));
       }
       cleanup_gather(tag0[flip]);
       cleanup_gather(tag1[flip]);
@@ -217,82 +217,58 @@ void Dplus(matrix *src[NUMLINK], matrix *dest[NPLAQ]) {
 
 
 void PtoLb(matrix *src[NPLAQ], matrix *dest[NUMLINK]) {
-
   register int i;
   register site *s;
   int mu;
   char **local_pt[2][3];
-  matrix tmat;
+  Real SIGN, SIGN_array[3] = {-1.0, 1.0, -1.0};
+  matrix tmat, *mat0, *mat1;
   msg_tag *tag0[NUMLINK], *tag1[NPLAQ];
 
-    for (mu = 0; mu < NPLAQ; mu++) {
+  for (mu = 0; mu < NPLAQ; mu++) {
     local_pt[0][mu] = gen_pt[mu];
     local_pt[1][mu] = gen_pt[3 + mu];
   }
 
-  Real SIGN_array[3] = {-1.0, 1.0, -1.0};
+  FORALLDIR(mu) {
+    FORALLSITES(i, s)
+      clear_mat(&(dest[mu][i])); }
+
+  tag0[0] = start_gather_site(F_OFFSET(phi), sizeof(matrix),
+                              goffset[0] , EVENANDODD, local_pt[0][0]);
+
+  tag1[0] = start_gather_field(src[0], sizeof(matrix),
+                               goffset[0], EVENANDODD, local_pt[1][0]);
 
   FORALLDIR(mu) {
-  FORALLSITES(i, s) {           // edited ----- to initialize otherwise lead to NAN
-    clear_mat(&(dest[mu][i])); }
-  }
+    SIGN = SIGN_array[mu];
 
-//--------
+    if (mu < NUMLINK - 1) {    // Start next gather
+      tag0[mu + 1] = start_gather_site(F_OFFSET(phi), sizeof(matrix),
+                                       goffset[mu + 1] , EVENANDODD,
+                                       local_pt[0][mu + 1]);
 
-        tag0[0] = start_gather_site(F_OFFSET(phi), sizeof(matrix),
-                                         goffset[0] , EVENANDODD,
-                                         local_pt[0][0]);             //phi(n+0)
-                            
-        tag1[0] = start_gather_field(src[0], sizeof(matrix),
-                                          goffset[0], EVENANDODD,
-                                          local_pt[1][0]);              // chi_0(n+0)   
-
-
-
-  FORALLDIR(mu) {
-
-        Real SIGN = SIGN_array[mu];
-        
-        if (mu < NUMLINK - 1) {    // Start next gather
-
-        tag0[mu + 1] = start_gather_site(F_OFFSET(phi), sizeof(matrix),
-                                         goffset[mu + 1] , EVENANDODD,
-                                         local_pt[0][mu + 1]);             //phi(n+mu)
-                           
-        tag1[mu + 1] = start_gather_field(src[mu + 1], sizeof(matrix),
-                                          goffset[mu + 1], EVENANDODD,
-                                          local_pt[1][mu + 1]);              // chi_mu(n+mu)    
-                                          
-        }                                   
-
-      wait_gather(tag0[mu]);
-      wait_gather(tag1[mu]);
-
-
-      FORALLSITES(i, s) {
-
-
-       mult_an(&(s->phi),(matrix *)(local_pt[1][mu][i]), &tmat);          // tmat = phi^bar(n)*chi_mu(n+mu)
-       scalar_mult_matrix(&tmat, s->bc[mu], &tmat);                        // tmat = bc[mu]phi^bar(n)*chi_mu(n+mu)
-       scalar_mult_na_dif( (matrix *)(local_pt[1][mu][i]),(matrix *)(local_pt[0][mu][i]),s->bc[mu], &tmat);      // tmat = bc[mu]phi^bar(n)*chi_mu(n+mu) - bc[mu]chi_mu(n+mu) phi^bar(n+mu)
-       scalar_mult_sum_matrix(&tmat,SIGN, &dest[mu][i]);    // dest[i] = dest[i] +SGN*{bc[mu]phi^bar(n)*chi_mu(n+mu) - bc[mu]chi_mu(n+mu) phi^bar(n+mu)}
-
-
-
-      }
-
-      cleanup_gather(tag0[mu]);
-      cleanup_gather(tag1[mu]);
-
-
+      tag1[mu + 1] = start_gather_field(src[mu + 1], sizeof(matrix),
+                                        goffset[mu + 1], EVENANDODD,
+                                        local_pt[1][mu + 1]);
     }
 
-
- }
+    wait_gather(tag0[mu]);
+    wait_gather(tag1[mu]);
+    FORALLSITES(i, s) {
+      mat0 = (matrix *)(local_pt[0][mu][i]);
+      mat1 = (matrix *)(local_pt[1][mu][i]);
+      scalar_mult_an(&(s->phi), mat1, s->bc[mu], &tmat);
+      scalar_mult_na_dif(mat1, mat0, s->bc[mu], &tmat);
+      scalar_mult_sum_matrix(&tmat, SIGN, &dest[mu][i]);
+    }
+    cleanup_gather(tag0[mu]);
+    cleanup_gather(tag1[mu]);
+  }
+}
 
 
 void LbtoP(matrix *src[NUMLINK], matrix *dest[NPLAQ]) {
-
   register int i,opp_mu;
   register site *s;
   int mu;
@@ -312,27 +288,27 @@ void LbtoP(matrix *src[NUMLINK], matrix *dest[NPLAQ]) {
         tag0[0] = start_gather_site(F_OFFSET(phi), sizeof(matrix),
                                          goffset[0] + 1, EVENANDODD,
                                          local_pt[0][0]);             //phi(n-0)
-                            
+
         tag1[0] = start_gather_field(src[0], sizeof(matrix),
                                           goffset[0] + 1, EVENANDODD,
-                                          local_pt[1][0]);              // psib_0(n-0)   
+                                          local_pt[1][0]);              // psib_0(n-0)
 
 
   FORALLDIR(mu) {
 
         Real SIGN = SIGN_array[mu];
-        
+
         if (mu < NUMLINK - 1) {    // Start next gather
 
         tag0[mu + 1] = start_gather_site(F_OFFSET(phi), sizeof(matrix),
                                          goffset[mu + 1] + 1, EVENANDODD,
                                          local_pt[0][mu + 1]);             //phi(n-mu)
-                            
+
         tag1[mu + 1] = start_gather_field(src[mu + 1], sizeof(matrix),
                                           goffset[mu + 1] + 1, EVENANDODD,
-                                          local_pt[1][mu + 1]);              // psib_mu(n-mu)    
-                                          
-        }                                   
+                                          local_pt[1][mu + 1]);              // psib_mu(n-mu)
+
+        }
 
       wait_gather(tag0[mu]);
       wait_gather(tag1[mu]);
@@ -380,28 +356,28 @@ void PtoTb(matrix *src[NPLAQ], matrix *dest[NUMLINK]) {
   FORALLSITES(i, s) {           // edited ----- to initialize otherwise lead to NAN
     clear_mat(&(dest[mu][i])); }
   }
-  
+
         tag0[0] = start_gather_site(F_OFFSET(varphi), sizeof(matrix),
                                          goffset[0] , EVENANDODD,
                                          local_pt[0][0]);             //varphi(n+0)
-                            
+
         tag1[0] = start_gather_field(src[0], sizeof(matrix),
                                           goffset[0], EVENANDODD,
-                                          local_pt[1][0]);              // chi_0(n+0)  
+                                          local_pt[1][0]);              // chi_0(n+0)
 
 
   FORALLDIR(mu) {
         SIGN = SIGN_array[mu];
-        
+
         if (mu < NUMLINK - 1) {    // Start next gather
 
         tag0[mu + 1] = start_gather_site(F_OFFSET(varphi), sizeof(matrix),
                                          goffset[mu + 1] , EVENANDODD,
                                          local_pt[0][mu + 1]);             //varphi(n+mu)
-                            
+
         tag1[mu + 1] = start_gather_field(src[mu + 1], sizeof(matrix),
                                           goffset[mu + 1], EVENANDODD,
-                                          local_pt[1][mu + 1]);              // chi_mu(n+mu)     
+                                          local_pt[1][mu + 1]);              // chi_mu(n+mu)
         }
       wait_gather(tag0[mu]);
       wait_gather(tag1[mu]);
@@ -422,54 +398,50 @@ void TbtoP(matrix *src[NUMLINK], matrix *dest[NPLAQ]) {
   register int i,opp_mu;
   register site *s;
   int mu;
-  Real SIGN, SIGN_array[3] = {-1.0, 1.0, -1.0};
-  char **local_pt[2][3];
-  matrix tmat;
+  Real SIGN, SIGN_array[3] = {1.0, -1.0, 1.0};
+  char **local_pt[2][NPLAQ];
+  matrix tmat, *mat0, *mat1;
   msg_tag *tag0[NUMLINK], *tag1[NPLAQ];
 
   for (mu = 0; mu < NPLAQ; mu++) {
     local_pt[0][mu] = gen_pt[mu];
     local_pt[1][mu] = gen_pt[3 + mu];
   }
-  
-        tag0[0] = start_gather_site(F_OFFSET(varphi), sizeof(matrix),
+
+  tag0[0] = start_gather_site(F_OFFSET(varphi), sizeof(matrix),
                                          goffset[0] + 1, EVENANDODD,
                                          local_pt[0][0]);             //varphi(n-0)
-                            
-        tag1[0] = start_gather_field(src[0], sizeof(matrix),
+
+  tag1[0] = start_gather_field(src[0], sizeof(matrix),
                                           goffset[0] + 1, EVENANDODD,
-                                          local_pt[1][0]);              // psib_0(n-0)     
+                                          local_pt[1][0]);              // psib_0(n-0)
 
   FORALLDIR(mu) {
-  
-  
-       if (mu < NUMLINK - 1) {    // Start next gather
-  
-        tag0[mu + 1] = start_gather_site(F_OFFSET(varphi), sizeof(matrix),
-                                         goffset[mu + 1] + 1, EVENANDODD,
-                                         local_pt[0][mu + 1]);             //varphi(n-mu)
-                            
-        tag1[mu + 1] = start_gather_field(src[mu + 1], sizeof(matrix),
-                                          goffset[mu + 1] + 1, EVENANDODD,
-                                          local_pt[1][mu + 1]);              // psib_mu(n-mu)     
-                                          
-        }                                  
+    if (mu < NUMLINK - 1) {    // Start next gather
+    tag0[mu + 1] = start_gather_site(F_OFFSET(varphi), sizeof(matrix),
+                                     goffset[mu + 1] + 1, EVENANDODD,
+                                     local_pt[0][mu + 1]);             //varphi(n-mu)
 
-      wait_gather(tag0[mu]);
-      wait_gather(tag1[mu]);
-      opp_mu = OPP_LDIR(mu);
-      SIGN = SIGN_array[mu];
-      FORALLSITES(i, s) {
-       mult_an(&(s->varphi),(matrix *)(local_pt[1][mu][i]), &tmat);          // tmat = varphi^bar(n)*psib_mu(n-mu)
-       scalar_mult_matrix(&tmat, s->bc[opp_mu], &tmat);                       // tmat = bc[opp_mu]varphi^bar(n)*psib_mu(n-mu)
-       scalar_mult_na_dif( (matrix *)(local_pt[1][mu][i]),(matrix *)(local_pt[0][mu][i]),s->bc[opp_mu], &tmat);// tmat = bc[opp_mu]varphi^bar(n)*psib_mu(n-mu) - bc[opp_mu]psib_mu(n-mu) varphi(n-mu)
-       scalar_mult_sum_matrix(&tmat,-1.0*SIGN, &dest[mu][i]);    // dest[i] = dest[i] - 1.0*{bc[opp_mu]varphi^bar(n)*psib_mu(n-mu) - bc[opp_mu]psib_mu(n-mu)}
-
-      }
-      cleanup_gather(tag0[mu]);
-      cleanup_gather(tag1[mu]);
+    tag1[mu + 1] = start_gather_field(src[mu + 1], sizeof(matrix),
+                                      goffset[mu + 1] + 1, EVENANDODD,
+                                      local_pt[1][mu + 1]);              // psib_mu(n-mu)
     }
- }
+
+    wait_gather(tag0[mu]);
+    wait_gather(tag1[mu]);
+    opp_mu = OPP_LDIR(mu);
+    SIGN = SIGN_array[mu];
+    FORALLSITES(i, s) {
+      mat0 = (matrix *)(local_pt[0][mu][i]);
+      mat1 = (matrix *)(local_pt[1][mu][i]);
+      scalar_mult_an(&(s->varphi), mat1, s->bc[opp_mu], &tmat);
+      scalar_mult_na_dif(mat1, mat0, s->bc[opp_mu], &tmat);
+      scalar_mult_sum_matrix(&tmat,SIGN, &dest[mu][i]);
+    }
+    cleanup_gather(tag0[mu]);
+    cleanup_gather(tag1[mu]);
+  }
+}
 #endif
 // -----------------------------------------------------------------
 
@@ -483,7 +455,7 @@ void Dminus(matrix *src[NPLAQ], matrix *dest[NUMLINK]) {
   register site *s;
   char **local_pt[2][2];
   int mu, nu, index, gather, flip = 0, a, b, next;
-  matrix *mat[2];
+  matrix *mat[2], *mat0, *mat1;
   msg_tag *tag0[2], *tag1[2];
 
   for (mu = 0; mu < 2; mu++) {
@@ -550,15 +522,14 @@ void Dminus(matrix *src[NPLAQ], matrix *dest[NUMLINK]) {
       wait_gather(tag0[flip]);
       wait_gather(tag1[flip]);
       FORALLSITES(i, s) {
+        mat0 = (matrix *)(local_pt[flip][0][i]);
+        mat1 = (matrix *)(local_pt[flip][1][i]);
         if (mu > nu)      // src is anti-symmetric under mu <--> nu
-          mult_nn_dif((matrix *)(local_pt[flip][0][i]), &(src[index][i]),
-                      &(dest[nu][i]));
+          mult_nn_dif(mat0, &(src[index][i]), &(dest[nu][i]));
         else
-          mult_nn_sum((matrix *)(local_pt[flip][0][i]), &(src[index][i]),
-                      &(dest[nu][i]));
+          mult_nn_sum(mat0, &(src[index][i]), &(dest[nu][i]));
 
-        scalar_mult_dif_matrix((matrix *)(local_pt[flip][1][i]),
-                               s->bc[opp_mu], &(dest[nu][i]));
+        scalar_mult_dif_matrix(mat1, s->bc[opp_mu], &(dest[nu][i]));
       }
       cleanup_gather(tag0[flip]);
       cleanup_gather(tag1[flip]);
@@ -581,7 +552,7 @@ void DbplusStoL(matrix *src, matrix *dest[NUMLINK]) {
   register site *s;
   int mu;
   msg_tag *tag[NUMLINK];
-  matrix tmat;
+  matrix tmat, *mat;
 
   tag[0] = start_gather_field(src, sizeof(matrix), goffset[0],
                               EVENANDODD, gen_pt[0]);
@@ -592,8 +563,8 @@ void DbplusStoL(matrix *src, matrix *dest[NUMLINK]) {
 
     wait_gather(tag[mu]);
     FORALLSITES(i, s) {
-      mult_na((matrix *)(gen_pt[mu][i]), &(s->link[mu]), &tmat);
-      scalar_mult_matrix(&tmat, s->bc[mu], &tmat);
+      mat = (matrix *)(gen_pt[mu][i]);
+      scalar_mult_na(mat, &(s->link[mu]), s->bc[mu], &tmat);
       mult_an_dif(&(s->link[mu]), &(src[i]), &tmat);
       scalar_mult_sum_matrix(&tmat, 0.5, &(dest[mu][i]));
     }
@@ -610,12 +581,7 @@ void DplusSzbtoLb(matrix *src, matrix *dest[NUMLINK]) {
   int mu;
   msg_tag *tag[NUMLINK];
   matrix tmat;
- /*
-  FORALLDIR(mu) {
-  FORALLSITES(i, s) {           // edited ----- to initialize otherwise lead to NAN
-    clear_mat(&(dest[mu][i])); }
-  }
-*/
+
   tag[0] = start_gather_field(src, sizeof(matrix), goffset[0],  // gen_pt[0]=zb(i+0)
                               EVENANDODD, gen_pt[0]);
   FORALLDIR(mu) {
@@ -643,11 +609,6 @@ void DplusSebtoTb(matrix *src, matrix *dest[NUMLINK]) {
   int mu;
   msg_tag *tag[NUMLINK];
   matrix tmat;
-  /*
-  FORALLDIR(mu) {
-  FORALLSITES(i, s) {           // edited ----- to initialize otherwise lead to NAN
-    clear_mat(&(dest[mu][i])); }
-  }*/
 
   tag[0] = start_gather_field(src, sizeof(matrix), goffset[0],  // gen_pt[0]=zb(i+0)
                               EVENANDODD, gen_pt[0]);
@@ -666,8 +627,6 @@ void DplusSebtoTb(matrix *src, matrix *dest[NUMLINK]) {
     cleanup_gather(tag[mu]);
   }
 }
-
-
 #endif
 // -----------------------------------------------------------------
 
@@ -763,7 +722,6 @@ void detStoL(matrix *dest[NUMLINK]) {
 // bc[OPP_LDIR(mu)](x) on eta(x - mu) psi_mu(x - mu)
 // Initialize dest; note factor of 1/2
 #ifdef SV
-
 void DbminusLtoS(matrix *src[NUMLINK], matrix *dest) {
   register int i, mu, nu, opp_mu;
   register site *s;
@@ -809,7 +767,7 @@ void DbminusLtoS(matrix *src[NUMLINK], matrix *dest) {
 
 
 // psib,zetabar Dminus
-
+// Use tempmat and tempmat2 for temporary storage
 void DminusLbtoSzb(matrix *src[NUMLINK], matrix *dest) {
   register int i, mu, nu, opp_mu;
   register site *s;
@@ -855,12 +813,12 @@ void DminusLbtoSzb(matrix *src[NUMLINK], matrix *dest) {
 
 
 // thetab, etab Dminus
-
+// Use tempmat and tempmat2 for temporary storage
 void DminusTbtoSeb(matrix *src[NUMLINK], matrix *dest) {
   register int i, mu, nu, opp_mu;
   register site *s;
   int gather = 1, flip = 0;
-  matrix *mat[2];
+  matrix *mat[2], *tmat;
   msg_tag *tag[NUMLINK];
 
   mat[0] = tempmat;
@@ -886,9 +844,9 @@ void DminusTbtoSeb(matrix *src[NUMLINK], matrix *dest) {
     opp_mu = OPP_LDIR(mu);
     wait_gather(tag[mu]);
     FORALLSITES(i, s) {
-      scalar_mult_dif_matrix((matrix *)(gen_pt[mu][i]), s->bc[opp_mu],
-                             &(dest[i]));                                 // dest[i]= dest[i]-bc[opp_mu]psi_nu(i-nu)U_nu(i-nu)
-      mult_nn_sum( &(s->link[mu]),&(src[mu][i]), &(dest[i]));             // dest[i]= dest[i]-bc[opp_mu]psi_nu(i-nu)U_nu(i-nu) + U_mu(i)psi_mu(i)
+      tmat = (matrix *)(gen_pt[mu][i]);
+      scalar_mult_dif_matrix(tmat, s->bc[opp_mu], &(dest[i]));                                 // dest[i]= dest[i]-bc[opp_mu]psi_nu(i-nu)U_nu(i-nu)
+      mult_nn_sum(&(s->link[mu]), &(src[mu][i]), &(dest[i]));             // dest[i]= dest[i]-bc[opp_mu]psi_nu(i-nu)U_nu(i-nu) + U_mu(i)psi_mu(i)
     }
     cleanup_gather(tag[mu]);
     flip = gather;
@@ -1157,36 +1115,28 @@ void TbtoL(matrix *src[NUMLINK], matrix *dest[NUMLINK]) {
                               goffset[mu+1], EVENANDODD, gen_pt[mu+1]);  // gen_pt[mu]= varphi(n+mu)
 
     wait_gather(tag[mu]);
-
-     FORALLSITES(i, s) {
-
-       mult_nn((matrix *)(gen_pt[mu][i]), &(src[mu][i]), &tmat);          // tmat = varphi(n+mu)*psib_mu(n)
-       mult_nn_dif(&(src[mu][i]), &(s->phi), &tmat);       // tmat = varphi(n+mu)*psib_mu(n) - psib_mu(n)varphi(n)
-       scalar_mult_sum_matrix(&tmat,-1.0, &dest[mu][i]);    // dest[i] = dest[i] - 1.0*{varphi(n+mu)*psib_mu(n) - psib_mu(n)varphi(n)}
-
-      }
+    FORALLSITES(i, s) {
+      mult_nn((matrix *)(gen_pt[mu][i]), &(src[mu][i]), &tmat);          // tmat = varphi(n+mu)*psib_mu(n)
+      mult_nn_dif(&(src[mu][i]), &(s->phi), &tmat);       // tmat = varphi(n+mu)*psib_mu(n) - psib_mu(n)varphi(n)
+      scalar_mult_sum_matrix(&tmat,-1.0, &dest[mu][i]);    // dest[i] = dest[i] - 1.0*{varphi(n+mu)*psib_mu(n) - psib_mu(n)varphi(n)}
+    }
     cleanup_gather(tag[mu]);
-
-   }
+  }
 }
 
 
-
+// TODO: DbplusTbtoLb and DbminusLbtoTb appear identical up to sgn_val --- merge...
 void DbplusTbtoLb(matrix *src[NUMLINK], matrix *dest[NUMLINK]) {
-  register int i,opp_rho;
+  register int a, b, i, j, mu, nu, rho, opp_rho;
   register site *s;
-  int mu,nu,rho;
   char **local_pt[6][4];
-  matrix tmat;
+  matrix tmat, *mat0, *mat1, *mat2, *mat3;
   msg_tag *tag0[6],*tag1[6],*tag2[6],*tag3[6];
 
-  for (int b = 0; b < 6; b++) {
-    for (int a = 0; a < 4; a++) {
-        local_pt[b][a] = gen_pt[b * 4 + a];
-    }
+  for (b = 0; b < 6; b++) {
+    for (a = 0; a < 4; a++)
+      local_pt[b][a] = gen_pt[b * 4 + a];
   }
-
-
 
   int mu_vals[6]  = {0, 0, 1, 1, 2, 2};
   int nu_vals[6]  = {1, 2, 2, 0, 0, 1};
@@ -1194,102 +1144,88 @@ void DbplusTbtoLb(matrix *src[NUMLINK], matrix *dest[NUMLINK]) {
   Real sgn_val[6] = {-1,1,-1, 1,-1, 1};
   Real SGN;
 
-     mu  = mu_vals[0];
-     nu  = nu_vals[0];
-     rho = rho_vals[0];
+  mu  = mu_vals[0];
+  nu  = nu_vals[0];
+  rho = rho_vals[0];
 
-
-        tag0[0] = start_gather_field(src[rho], sizeof(matrix),
+  tag0[0] = start_gather_field(src[rho], sizeof(matrix),
                                           goffset[rho]+1, EVENANDODD,
                                           local_pt[0][0]);              // thetab_rho(n-rho)
-                             
-        tag1[0] = start_gather_field(src[rho], sizeof(matrix),
+
+  tag1[0] = start_gather_field(src[rho], sizeof(matrix),
                                           goffset[mu], EVENANDODD,
                                           local_pt[0][1]);              // thetab_rho(n+mu)
-                     
 
-        tag2[0] = start_gather_site(F_OFFSET(link[nu]), sizeof(matrix),
+  tag2[0] = start_gather_site(F_OFFSET(link[nu]), sizeof(matrix),
                                          goffset[nu] + 1, EVENANDODD,
                                          local_pt[0][2]);                // U_nu(n-nu)
-                            
-        tag3[0] = start_gather_site(F_OFFSET(link[nu]), sizeof(matrix),
+
+  tag3[0] = start_gather_site(F_OFFSET(link[nu]), sizeof(matrix),
                                          goffset[mu], EVENANDODD,
                                          local_pt[0][3]);                // U_nu(n+mu)
 
+  for (j = 0; j < 6; j++) {
+    if (j < 5) {
+      mu  = mu_vals[j+1];
+      nu  = nu_vals[j+1];
+      rho = rho_vals[j+1];
 
-
-  for (int j = 0; j < 6; j++) {
-     if(j<5) {
-     mu  = mu_vals[j+1];
-     nu  = nu_vals[j+1];
-     rho = rho_vals[j+1];
-
-
-
-        tag0[j+1] = start_gather_field(src[rho], sizeof(matrix),
+      tag0[j+1] = start_gather_field(src[rho], sizeof(matrix),
                                           goffset[rho]+1, EVENANDODD,
                                           local_pt[j+1][0]);              // thetab_rho(n-rho)
-                             
-        tag1[j+1] = start_gather_field(src[rho], sizeof(matrix),
+
+      tag1[j+1] = start_gather_field(src[rho], sizeof(matrix),
                                           goffset[mu], EVENANDODD,
                                           local_pt[j+1][1]);              // thetab_rho(n+mu)
-                     
 
-        tag2[j+1] = start_gather_site(F_OFFSET(link[nu]), sizeof(matrix),
+
+      tag2[j+1] = start_gather_site(F_OFFSET(link[nu]), sizeof(matrix),
                                          goffset[nu] + 1, EVENANDODD,
                                          local_pt[j+1][2]);                // U_nu(n-nu)
-                            
-        tag3[j+1] = start_gather_site(F_OFFSET(link[nu]), sizeof(matrix),
+
+      tag3[j+1] = start_gather_site(F_OFFSET(link[nu]), sizeof(matrix),
                                          goffset[mu], EVENANDODD,
                                          local_pt[j+1][3]);                // U_nu(n+mu)
-      }
-
-     mu  = mu_vals[j];
-     nu  = nu_vals[j];
-     rho = rho_vals[j];
-     SGN = sgn_val[j];                              
-                                                             
-      wait_gather(tag0[j]);
-      wait_gather(tag1[j]);
-      wait_gather(tag2[j]);
-      wait_gather(tag3[j]);
-
-
-      opp_rho = OPP_LDIR(rho);
-
-
-      FORALLSITES(i, s) {
-
-       mult_na((matrix *)(local_pt[j][0][i]),(matrix *)(local_pt[j][3][i]), &tmat);          // tmat = thetab_rho(n-rho)*Ubar_nu(n+mu)
-       scalar_mult_matrix(&tmat, s->bc[opp_rho], &tmat);                                      //  tmat = bc[opp_rho]thetab_rho(n-rho)*Ubar_nu(n+mu)
-       scalar_mult_an_dif((matrix *)(local_pt[j][2][i]),(matrix *)(local_pt[j][1][i]), s->bc[mu], &tmat);// tmat = bc[opp_rho]thetab_rho(n-rho)*Ubar_nu(n+mu) - bc[mu]Ubar_nu(n-nu)thetab_rho(n+mu)
-       scalar_mult_sum_matrix(&tmat,1.0*SGN, &dest[mu][i]);                  // dest[i] = dest[i] - 1.0*{thetab_rho(n-rho)*Ubar_nu(n+mu) - Ubar_nu(n-nu)thetab_rho(n+mu)}
-
-      }
-      cleanup_gather(tag0[j]);
-      cleanup_gather(tag1[j]);
-      cleanup_gather(tag2[j]);
-      cleanup_gather(tag3[j]);
     }
- }
+
+    mu  = mu_vals[j];
+    nu  = nu_vals[j];
+    rho = rho_vals[j];
+    SGN = sgn_val[j];
+    opp_rho = OPP_LDIR(rho);
+
+    wait_gather(tag0[j]);
+    wait_gather(tag1[j]);
+    wait_gather(tag2[j]);
+    wait_gather(tag3[j]);
+    FORALLSITES(i, s) {
+      mat0 = (matrix *)(local_pt[j][0][i]);
+      mat1 = (matrix *)(local_pt[j][1][i]);
+      mat2 = (matrix *)(local_pt[j][2][i]);
+      mat3 = (matrix *)(local_pt[j][3][i]);
+      scalar_mult_na(mat0, mat3, s->bc[opp_rho], &tmat);
+      scalar_mult_an_dif(mat2, mat1, s->bc[mu], &tmat);// tmat = bc[opp_rho]thetab_rho(n-rho)*Ubar_nu(n+mu) - bc[mu]Ubar_nu(n-nu)thetab_rho(n+mu)
+      scalar_mult_sum_matrix(&tmat, SGN, &dest[mu][i]);                  // dest[i] = dest[i] - 1.0*{thetab_rho(n-rho)*Ubar_nu(n+mu) - Ubar_nu(n-nu)thetab_rho(n+mu)}
+    }
+    cleanup_gather(tag0[j]);
+    cleanup_gather(tag1[j]);
+    cleanup_gather(tag2[j]);
+    cleanup_gather(tag3[j]);
+  }
+}
 
 
- void DbminusLbtoTb(matrix *src[NUMLINK], matrix *dest[NUMLINK]) {
-  register int i,opp_rho;
+void DbminusLbtoTb(matrix *src[NUMLINK], matrix *dest[NUMLINK]) {
+  register int a, b, i, j, mu, nu, rho, opp_rho;
   register site *s;
-  int mu,nu,rho;
   char **local_pt[6][4];
-  matrix tmat;
+  matrix tmat, *mat0, *mat1, *mat2, *mat3;
   msg_tag *tag0[6],*tag1[6],*tag2[6],*tag3[6];
 
-
-  for (int b = 0; b < 6; b++) {
-    for (int a = 0; a < 4; a++) {
-        local_pt[b][a] = gen_pt[b * 4 + a];
-    }
+  for (b = 0; b < 6; b++) {
+    for (a = 0; a < 4; a++)
+      local_pt[b][a] = gen_pt[b * 4 + a];
   }
-
-
 
   int mu_vals[6]  = {0, 0, 1, 1, 2, 2};
   int nu_vals[6]  = {1, 2, 2, 0, 0, 1};
@@ -1297,75 +1233,77 @@ void DbplusTbtoLb(matrix *src[NUMLINK], matrix *dest[NUMLINK]) {
   Real sgn_val[6] = {1,-1, 1,-1, 1,-1};
   Real SGN;
 
-     mu  = mu_vals[0];
-     nu  = nu_vals[0];
-     rho = rho_vals[0];
+  mu  = mu_vals[0];
+  nu  = nu_vals[0];
+  rho = rho_vals[0];
 
-        tag0[0] = start_gather_field(src[rho], sizeof(matrix),
+  tag0[0] = start_gather_field(src[rho], sizeof(matrix),
                                           goffset[rho]+1, EVENANDODD,
                                           local_pt[0][0]);              // Lb_rho(n-rho)
-                             
-        tag1[0] = start_gather_field(src[rho], sizeof(matrix),
+
+  tag1[0] = start_gather_field(src[rho], sizeof(matrix),
                                           goffset[mu], EVENANDODD,
                                           local_pt[0][1]);              // Lb_rho(n+mu)
-                     
 
-        tag2[0] = start_gather_site(F_OFFSET(link[nu]), sizeof(matrix),
+
+  tag2[0] = start_gather_site(F_OFFSET(link[nu]), sizeof(matrix),
                                          goffset[nu] + 1, EVENANDODD,
                                          local_pt[0][2]);                // U_nu(n-nu)
-                            
-        tag3[0] = start_gather_site(F_OFFSET(link[nu]), sizeof(matrix),
+
+  tag3[0] = start_gather_site(F_OFFSET(link[nu]), sizeof(matrix),
                                          goffset[mu], EVENANDODD,
                                          local_pt[0][3]);                // U_nu(n+mu)
 
-  for (int j = 0; j < 6; j++) {
-   if(j<5) {
+  for (j = 0; j < 6; j++) {
+   if (j < 5) {
      mu  = mu_vals[j+1];
      nu  = nu_vals[j+1];
      rho = rho_vals[j+1];
 
-        tag0[j+1] = start_gather_field(src[rho], sizeof(matrix),
+     tag0[j+1] = start_gather_field(src[rho], sizeof(matrix),
                                           goffset[rho]+1, EVENANDODD,
                                           local_pt[j+1][0]);              // Lb_rho(n-rho)
-                             
-        tag1[j+1] = start_gather_field(src[rho], sizeof(matrix),
+
+     tag1[j+1] = start_gather_field(src[rho], sizeof(matrix),
                                           goffset[mu], EVENANDODD,
                                           local_pt[j+1][1]);              // Lb_rho(n+mu)
-                     
 
-        tag2[j+1] = start_gather_site(F_OFFSET(link[nu]), sizeof(matrix),
+
+     tag2[j+1] = start_gather_site(F_OFFSET(link[nu]), sizeof(matrix),
                                          goffset[nu] + 1, EVENANDODD,
                                          local_pt[j+1][2]);                // U_nu(n-nu)
-                            
-        tag3[j+1] = start_gather_site(F_OFFSET(link[nu]), sizeof(matrix),
+
+     tag3[j+1] = start_gather_site(F_OFFSET(link[nu]), sizeof(matrix),
                                          goffset[mu], EVENANDODD,
                                          local_pt[j+1][3]);                // U_nu(n+mu)
-                            
     }
 
-     mu  = mu_vals[j];
-     nu  = nu_vals[j];
-     rho = rho_vals[j];
-     SGN = sgn_val[j];                               
-                                                             
-      wait_gather(tag0[j]);
-      wait_gather(tag1[j]);
-      wait_gather(tag2[j]);
-      wait_gather(tag3[j]);
-      opp_rho = OPP_LDIR(rho);
-      FORALLSITES(i, s) {
+    mu  = mu_vals[j];
+    nu  = nu_vals[j];
+    rho = rho_vals[j];
+    SGN = sgn_val[j];
+    opp_rho = OPP_LDIR(rho);
 
-       mult_na((matrix *)(local_pt[j][0][i]),(matrix *)(local_pt[j][3][i]), &tmat);           // tmat = Lb_rho(n-rho)*Ubar_nu(n+mu)
-       scalar_mult_matrix(&tmat, s->bc[opp_rho], &tmat);                                       // tmat = bc[opp_rho]Lb_rho(n-rho)*Ubar_nu(n+mu)
-       scalar_mult_an_dif((matrix *)(local_pt[j][2][i]),(matrix *)(local_pt[j][1][i]),s->bc[mu], &tmat);// tmat = bc[opp_rho]Lb_rho(n-rho)*Ubar_nu(n+mu) - bc[mu]Ubar_nu(n-nu)Lb_rho(n+mu)
-       scalar_mult_sum_matrix(&tmat,1.0*SGN, &dest[mu][i]);                        // dest[i] = dest[i] + 1.0*{bc[opp_rho]Lb_rho(n-rho)*Ubar_nu(n+mu) - bc[mu]Ubar_nu(n-nu)Lb_rho(n+mu)}
-      }
-      cleanup_gather(tag0[j]);
-      cleanup_gather(tag1[j]);
-      cleanup_gather(tag2[j]);
-      cleanup_gather(tag3[j]);
-            }
- }
+    wait_gather(tag0[j]);
+    wait_gather(tag1[j]);
+    wait_gather(tag2[j]);
+    wait_gather(tag3[j]);
+    FORALLSITES(i, s) {
+      mat0 = (matrix *)(local_pt[j][0][i]);
+      mat1 = (matrix *)(local_pt[j][1][i]);
+      mat2 = (matrix *)(local_pt[j][2][i]);
+      mat3 = (matrix *)(local_pt[j][3][i]);
+
+      scalar_mult_na(mat0, mat3, s->bc[opp_rho], &tmat);
+      scalar_mult_an_dif(mat2, mat1, s->bc[mu], &tmat);// tmat = bc[opp_rho]Lb_rho(n-rho)*Ubar_nu(n+mu) - bc[mu]Ubar_nu(n-nu)Lb_rho(n+mu)
+      scalar_mult_sum_matrix(&tmat, SGN, &dest[mu][i]);                        // dest[i] = dest[i] + 1.0*{bc[opp_rho]Lb_rho(n-rho)*Ubar_nu(n+mu) - bc[mu]Ubar_nu(n-nu)Lb_rho(n+mu)}
+    }
+    cleanup_gather(tag0[j]);
+    cleanup_gather(tag1[j]);
+    cleanup_gather(tag2[j]);
+    cleanup_gather(tag3[j]);
+  }
+}
 #endif
 
 
@@ -1375,65 +1313,8 @@ void DbplusPtoSz(matrix *src[NPLAQ], matrix *dest) {
   register site *s;
   int mu;
   char **local_pt[2][3];
-  matrix tmat;
-  msg_tag *tag0[NPLAQ], *tag1[NPLAQ];
-
-    for (mu = 0; mu < NPLAQ; mu++) {
-    local_pt[0][mu] = gen_pt[mu];
-    local_pt[1][mu] = gen_pt[3 + mu];
-  }
-
-  Real SIGN_array[3] = {-1.0, 1.0, -1.0};
-
-        tag0[0] = start_gather_site(F_OFFSET(link[0]), sizeof(matrix),
-                                         goffset[0] + 1, EVENANDODD,
-                                         local_pt[0][0]);             //U_0(n-0)
- 
-        tag1[0] = start_gather_field(src[0], sizeof(matrix),
-                                          goffset[0], EVENANDODD,
-                                          local_pt[1][0]);              // chi_0(n+0)
-
-
-  FORALLDIR(mu) {
-
-        Real SIGN = SIGN_array[mu];
-        
-        if (mu < NUMLINK - 1) {    // Start next gather
-
-        tag0[mu + 1] = start_gather_site(F_OFFSET(link[mu + 1]), sizeof(matrix),
-                                         goffset[mu + 1] + 1, EVENANDODD,
-                                         local_pt[0][mu + 1]);             //U_a(n-a)
- 
-        tag1[mu + 1] = start_gather_field(src[mu + 1], sizeof(matrix),
-                                          goffset[mu + 1], EVENANDODD,
-                                          local_pt[1][mu + 1]);              // chi_mu(n+mu)
-                                          
-        }                                  
-
-      wait_gather(tag0[mu]);
-      wait_gather(tag1[mu]);
-
-
-      FORALLSITES(i, s) {
-
-
-       mult_na((matrix *)(local_pt[1][mu][i]),&(s->link[mu]), &tmat);          // tmat = chi_mu(n+mu) *Ubar_mu(n)
-       scalar_mult_matrix(&tmat, s->bc[mu], &tmat);                             // tmat = bc[mu]chi_mu(n+mu) *Ubar_mu(n)
-       mult_an_dif( (matrix *)(local_pt[0][mu][i]), &(src[mu][i]), &tmat);     // tmat = bc[mu]chi_mu(n+mu) *Ubar_mu(n) - Ubar_mu(n-mu)chi_mu(n)
-       scalar_mult_sum_matrix(&tmat,SIGN, &dest[i]);    // dest[i] = dest[i] - 1.0*{bc[mu]chi_mu(n+mu) *Ubar_mu(n) - Ubar_mu(n-mu)chi_mu(n)}
-      }
-      cleanup_gather(tag0[mu]);
-      cleanup_gather(tag1[mu]);
-    }
- }
-
-
-void DbminusSztoP(matrix *src, matrix *dest[NPLAQ]) {
-  register int i,opp_mu;
-  register site *s;
-  int mu;
-  char **local_pt[2][NPLAQ];
-  matrix tmat;
+  Real SIGN, SIGN_array[3] = {-1.0, 1.0, -1.0};
+  matrix tmat, *mat0, *mat1;
   msg_tag *tag0[NPLAQ], *tag1[NPLAQ];
 
   for (mu = 0; mu < NPLAQ; mu++) {
@@ -1441,47 +1322,93 @@ void DbminusSztoP(matrix *src, matrix *dest[NPLAQ]) {
     local_pt[1][mu] = gen_pt[3 + mu];
   }
 
-  Real SIGN_array[3] = {-1.0, 1.0, -1.0};
 
-        tag0[0] = start_gather_site(F_OFFSET(link[0]), sizeof(matrix),
+  tag0[0] = start_gather_site(F_OFFSET(link[0]), sizeof(matrix),
                                          goffset[0] + 1, EVENANDODD,
                                          local_pt[0][0]);             //U_0(n-0)
 
-        tag1[0] = start_gather_field(src, sizeof(matrix),
+  tag1[0] = start_gather_field(src[0], sizeof(matrix),
+                                          goffset[0], EVENANDODD,
+                                          local_pt[1][0]);              // chi_0(n+0)
+
+
+  FORALLDIR(mu) {
+    if (mu < NUMLINK - 1) {    // Start next gather
+      tag0[mu + 1] = start_gather_site(F_OFFSET(link[mu + 1]), sizeof(matrix),
+                                         goffset[mu + 1] + 1, EVENANDODD,
+                                         local_pt[0][mu + 1]);             //U_a(n-a)
+
+      tag1[mu + 1] = start_gather_field(src[mu + 1], sizeof(matrix),
+                                          goffset[mu + 1], EVENANDODD,
+                                          local_pt[1][mu + 1]);              // chi_mu(n+mu)
+    }
+
+    SIGN = SIGN_array[mu];
+    wait_gather(tag0[mu]);
+    wait_gather(tag1[mu]);
+    FORALLSITES(i, s) {
+      mat0 = (matrix *)(local_pt[0][mu][i]);
+      mat1 = (matrix *)(local_pt[1][mu][i]);
+      scalar_mult_na(mat1, &(s->link[mu]), s->bc[mu], &tmat);
+      mult_an_dif(mat0, &(src[mu][i]), &tmat);     // tmat = bc[mu]chi_mu(n+mu) *Ubar_mu(n) - Ubar_mu(n-mu)chi_mu(n)
+      scalar_mult_sum_matrix(&tmat, SIGN, &dest[i]);    // dest[i] = dest[i] - 1.0*{bc[mu]chi_mu(n+mu) *Ubar_mu(n) - Ubar_mu(n-mu)chi_mu(n)}
+    }
+    cleanup_gather(tag0[mu]);
+    cleanup_gather(tag1[mu]);
+  }
+}
+
+
+void DbminusSztoP(matrix *src, matrix *dest[NPLAQ]) {
+  register int i,opp_mu;
+  register site *s;
+  int mu;
+  char **local_pt[2][NPLAQ];
+  Real SIGN, SIGN_array[3] = {-1.0, 1.0, -1.0};
+  matrix tmat, *mat0, *mat1;
+  msg_tag *tag0[NPLAQ], *tag1[NPLAQ];
+
+  for (mu = 0; mu < NPLAQ; mu++) {
+    local_pt[0][mu] = gen_pt[mu];
+    local_pt[1][mu] = gen_pt[3 + mu];
+  }
+
+  tag0[0] = start_gather_site(F_OFFSET(link[0]), sizeof(matrix),
+                                         goffset[0] + 1, EVENANDODD,
+                                         local_pt[0][0]);             //U_0(n-0)
+
+  tag1[0] = start_gather_field(src, sizeof(matrix),
                                           goffset[0]+1, EVENANDODD,
                                           local_pt[1][0]);              // zeta(n-0)
 
 
   FORALLDIR(mu) {
+    SIGN = SIGN_array[mu];
 
-        Real SIGN = SIGN_array[mu];
-               
-        if (mu < NUMLINK - 1) {    // Start next gather
-
-        tag0[mu + 1] = start_gather_site(F_OFFSET(link[mu + 1]), sizeof(matrix),
+    if (mu < NUMLINK - 1) {    // Start next gather
+      tag0[mu + 1] = start_gather_site(F_OFFSET(link[mu + 1]), sizeof(matrix),
                                          goffset[mu + 1] + 1, EVENANDODD,
                                          local_pt[0][mu + 1]);             //U_a(n-a)
 
-        tag1[mu + 1] = start_gather_field(src, sizeof(matrix),
+      tag1[mu + 1] = start_gather_field(src, sizeof(matrix),
                                           goffset[mu + 1]+1, EVENANDODD,
                                           local_pt[1][mu + 1]);              // zeta(n-mu)
-                                          
-        }                                  
-
-      wait_gather(tag0[mu]);
-      wait_gather(tag1[mu]);
-
-      opp_mu = OPP_LDIR(mu);
-      FORALLSITES(i, s) {
-       mult_an( (matrix *)(local_pt[0][mu][i]), (matrix *)(local_pt[1][mu][i]), &tmat); // tmat = Ubar_mu(n-mu)zeta(n-mu)
-       scalar_mult_matrix(&tmat, s->bc[opp_mu], &tmat);                                  // tmat = bc[opp_mu]Ubar_mu(n-mu)zeta(n-mu)
-       scalar_mult_matrix(&tmat, -1.0, &tmat);                                  // tmat = -bc[opp_mu]Ubar_mu(n-mu)zeta(n-mu)
-       mult_na_sum(&(src[i]),(matrix *)(local_pt[0][mu][i]), &tmat);           // tmat = zeta(n)*Ubar_mu(n-mu) - bc[opp_mu]Ubar_mu(n-mu)zeta(n-mu)
-       scalar_mult_sum_matrix(&tmat,SIGN, &dest[mu][i]);    // dest[i] = dest[i] - 1.0*{zeta(n)*Ubar_mu(n-mu) - bc[opp_mu]Ubar_mu(n-mu)zeta(n-mu)}
-      }
-      cleanup_gather(tag0[mu]);
-      cleanup_gather(tag1[mu]);
     }
+
+    opp_mu = OPP_LDIR(mu);
+    wait_gather(tag0[mu]);
+    wait_gather(tag1[mu]);
+
+    FORALLSITES(i, s) {
+      mat0 = (matrix *)(local_pt[0][mu][i]);
+      mat1 = (matrix *)(local_pt[1][mu][i]);
+      scalar_mult_an(mat0, mat1, -1.0 * s->bc[opp_mu], &tmat); // tmat = Ubar_mu(n-mu)zeta(n-mu)
+      mult_na_sum(&(src[i]), mat0, &tmat);           // tmat = zeta(n)*Ubar_mu(n-mu) - bc[opp_mu]Ubar_mu(n-mu)zeta(n-mu)
+      scalar_mult_sum_matrix(&tmat, SIGN, &dest[mu][i]);    // dest[i] = dest[i] - 1.0*{zeta(n)*Ubar_mu(n-mu) - bc[opp_mu]Ubar_mu(n-mu)zeta(n-mu)}
+    }
+    cleanup_gather(tag0[mu]);
+    cleanup_gather(tag1[mu]);
+  }
 }
 #endif
 // -----------------------------------------------------------------
@@ -1541,13 +1468,11 @@ void fermion_op(Twist_Fermion *src, Twist_Fermion *dest, int sign) {
   Dplus(link_src, plaq_dest);             // Overwrites plaq_dest
   Dminus(plaq_src, link_dest);            // Overwrites link_dest
 
-  PtoLb(plaq_src,linkb_dest);             // Overwrites linkb_dest
-  LbtoP(linkb_src,plaq_dest);             // Adds to plaq_dest
+  PtoLb(plaq_src, linkb_dest);             // Overwrites linkb_dest
+  LbtoP(linkb_src, plaq_dest);             // Adds to plaq_dest
 
-  PtoTb(plaq_src,thetab_dest);             // Overwrites thetab_dest
-  TbtoP(thetab_src,plaq_dest);             // Adds to plaq_dest
-
-
+  PtoTb(plaq_src, thetab_dest);             // Overwrites thetab_dest
+  TbtoP(thetab_src, plaq_dest);             // Adds to plaq_dest
 #else
   FORALLSITES(i, s) {                     // Zero link_dest and plaq_dest
     FORALLDIR(mu)

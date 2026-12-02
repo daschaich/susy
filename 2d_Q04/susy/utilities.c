@@ -143,14 +143,14 @@ void Dplus(matrix *src[NUMLINK], matrix *dest) {
   FORALLSITES(i, s) {
     // Initialize dest[i]
     scalar_mult_nn(&(s->link[0]), (matrix *)(gen_pt[0][i]),
-                   s->bc[0], &(plaq_dest[i]));
+                   s->bc[0], &(dest[i]));
 
     // Add or subtract the other three terms
-    mult_nn_dif(&(src[1][i]), (matrix *)(gen_pt[1][i]), &(plaq_dest[i]));
+    mult_nn_dif(&(src[1][i]), (matrix *)(gen_pt[1][i]), &(dest[i]));
     scalar_mult_nn_dif(&(s->link[1]), (matrix *)(gen_pt[2][i]),
-                       s->bc[1], &(plaq_dest[i]));
+                       s->bc[1], &(dest[i]));
 
-    mult_nn_sum(&(src[0][i]), (matrix *)(gen_pt[3][i]), &(plaq_dest[i]));
+    mult_nn_sum(&(src[0][i]), (matrix *)(gen_pt[3][i]), &(dest[i]));
   }
   cleanup_gather(tag[0]);
   cleanup_gather(tag[1]);

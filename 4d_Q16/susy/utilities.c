@@ -199,17 +199,17 @@ void Dplus(matrix *src[NUMLINK], matrix *dest[NPLAQ]) {
       FORALLSITES(i, s) {
         // Initialize dest[index][i]
         scalar_mult_nn(&(s->link[mu]), (matrix *)(local_pt[flip][0][i]),
-                       s->bc[mu], &(plaq_dest[index][i]));
+                       s->bc[mu], &(dest[index][i]));
 
         // Add or subtract the other three terms
         mult_nn_dif(&(src[nu][i]), (matrix *)(local_pt[flip][1][i]),
-                    &(plaq_dest[index][i]));
+                    &(dest[index][i]));
 
         scalar_mult_nn_dif(&(s->link[nu]), (matrix *)(local_pt[flip][2][i]),
-                           s->bc[nu], &(plaq_dest[index][i]));
+                           s->bc[nu], &(dest[index][i]));
 
         mult_nn_sum(&(src[mu][i]), (matrix *)(local_pt[flip][3][i]),
-                    &(plaq_dest[index][i]));
+                    &(dest[index][i]));
       }
       cleanup_gather(tag0[flip]);
       cleanup_gather(tag1[flip]);
