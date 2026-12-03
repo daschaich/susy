@@ -70,10 +70,6 @@ void setup_offset() {
   int i, k;
 
   // Construct the link paths: one in each direction
-
-
-//-----edited 31/01/2024 -----------------------
-
   FORALLUPDIR(i) {
     for (k = 0; k < NDIMS; k++)
       offset[i][k] = 0;
@@ -81,7 +77,7 @@ void setup_offset() {
     offset[i][i] = 1;
   }
   FORALLUPDIR(k)    // Will always have NDIMS up-directions
-    offset[DIR_3][k] = -1; //edited
+    offset[DIR_3][k] = -1;
 
 #ifdef DEBUG_CHECK
   node0_printf("There are %d distinct paths:\n", NUMLINK);
@@ -109,10 +105,16 @@ void setup_offset() {
   }
 
   // Make boundary condition tables
-  if (PBC >= 0)
+  if (PBC == 1) {               // Braces suppress compiler warning
     node0_printf("Periodic temporal boundary conditions\n");
-  if (PBC < 0)
+  }
+  else if (PBC == -1) {         // Braces suppress compiler warning
     node0_printf("Antiperiodic temporal boundary conditions\n");
+  }
+  else {
+    node0_printf("Error: Periodic or antiperiodic BCs expected\n");
+    terminate(1);
+  }
   setup_bc();
 }
 // -----------------------------------------------------------------

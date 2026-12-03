@@ -218,7 +218,6 @@ void setup_qclosed_offset() {
                                        { 0,  0,  0,  1},
                                        {-1, -1, -1, -1}};
 
-
   // Construct the first list of offsets
   // We only need those with 2 and 3 nonzero offsets
   q_off_max = 0;
