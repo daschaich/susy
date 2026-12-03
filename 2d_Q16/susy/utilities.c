@@ -138,6 +138,7 @@ void Dplus(matrix *src[NUMLINK], matrix *dest[NPLAQ]) {
   register site *s;
   char **local_pt[2][4];
   int mu, nu, index, gather, flip = 0, a, b;
+  matrix *mat0, *mat1, *mat2, *mat3;
   msg_tag *tag0[2], *tag1[2], *tag2[2], *tag3[2];
 
   for (mu = 0; mu < 4; mu++) {
@@ -192,19 +193,17 @@ void Dplus(matrix *src[NUMLINK], matrix *dest[NPLAQ]) {
       wait_gather(tag2[flip]);
       wait_gather(tag3[flip]);
       FORALLSITES(i, s) {
+        mat0 = (matrix *)(local_pt[flip][0][i]);
+        mat1 = (matrix *)(local_pt[flip][1][i]);
+        mat2 = (matrix *)(local_pt[flip][2][i]);
+        mat3 = (matrix *)(local_pt[flip][3][i]);
         // Initialize dest[index][i]
-        scalar_mult_nn(&(s->link[mu]), (matrix *)(local_pt[flip][0][i]),
-                       s->bc[mu], &(dest[index][i]));
+        scalar_mult_nn(&(s->link[mu]), mat0, s->bc[mu], &(dest[index][i]));
 
         // Add or subtract the other three terms
-        mult_nn_dif(&(src[nu][i]), (matrix *)(local_pt[flip][1][i]),
-                    &(dest[index][i]));
-
-        scalar_mult_nn_dif(&(s->link[nu]), (matrix *)(local_pt[flip][2][i]),
-                           s->bc[nu], &(dest[index][i]));
-
-        mult_nn_sum(&(src[mu][i]), (matrix *)(local_pt[flip][3][i]),
-                    &(dest[index][i]));
+        mult_nn_dif(&(src[nu][i]), mat1, &(dest[index][i]));
+        scalar_mult_nn_dif(&(s->link[nu]), mat2, s->bc[nu], &(dest[index][i]));
+        mult_nn_sum(&(src[mu][i]), mat3, &(dest[index][i]));
       }
       cleanup_gather(tag0[flip]);
       cleanup_gather(tag1[flip]);
@@ -1449,11 +1448,11 @@ void fermion_op(Twist_Fermion *src, Twist_Fermion *dest, int sign) {
   Dplus(link_src, plaq_dest);             // Overwrites plaq_dest
   Dminus(plaq_src, link_dest);            // Overwrites link_dest
 
-  PtoLb(plaq_src, linkb_dest);             // Overwrites linkb_dest
-  LbtoP(linkb_src, plaq_dest);             // Adds to plaq_dest
+  PtoLb(plaq_src, linkb_dest);            // Overwrites linkb_dest
+  LbtoP(linkb_src, plaq_dest);            // Adds to plaq_dest
 
-  PtoTb(plaq_src, thetab_dest);             // Overwrites thetab_dest
-  TbtoP(thetab_src, plaq_dest);             // Adds to plaq_dest
+  PtoTb(plaq_src, thetab_dest);           // Overwrites thetab_dest
+  TbtoP(thetab_src, plaq_dest);           // Adds to plaq_dest
 #else
   FORALLSITES(i, s) {                     // Zero link_dest and plaq_dest
     FORALLDIR(mu)
@@ -1477,52 +1476,50 @@ void fermion_op(Twist_Fermion *src, Twist_Fermion *dest, int sign) {
   if (doG)
     detLtoS(link_src, site_dest);         // Adds to site_dest
 
-  DplusSzbtoLb(sitezb_src, linkb_dest);        // overwrites -> Adds to linkb_dest
-  DminusLbtoSzb(linkb_src, sitezb_dest);       // Overwrites sitezb_dest
+  DplusSzbtoLb(sitezb_src, linkb_dest);   // Adds to linkb_dest
+  DminusLbtoSzb(linkb_src, sitezb_dest);  // Overwrites sitezb_dest
 
-  DplusSebtoTb(siteeb_src, thetab_dest);        // overwrites -> Adds to thetab_dest
-  DminusTbtoSeb(thetab_src, siteeb_dest);       // Overwrites siteeb_dest
+  DplusSebtoTb(siteeb_src, thetab_dest);  // Adds to thetab_dest
+  DminusTbtoSeb(thetab_src, siteeb_dest); // Overwrites siteeb_dest
 #else
-  FORALLSITES(i, s)                       // Zero site_dest
+  FORALLSITES(i, s) {                     // Zero site_dest and sitezb_dest
     clear_mat(&(site_dest[i]));
-  FORALLSITES(i, s)                       // Zero sitezb_dest
     clear_mat(&(sitezb_dest[i]));
+  }
 #endif
 
-#ifdef SS
   FORALLSITES(i, s)                       // Zero sitez_dest
     clear_mat(&(sitez_dest[i]));
 
-  StoS_ebz(siteeb_src, sitez_dest, 1.0);        // Adds to sitez_dest
-  StoS_ebz(sitez_src, siteeb_dest, 1.0);        // Adds to siteeb_dest
+#ifdef SS
+  StoS_ebz(siteeb_src, sitez_dest, 1.0);  // Adds to sitez_dest
+  StoS_ebz(sitez_src, siteeb_dest, 1.0);  // Adds to siteeb_dest
 
-  StoS_zbz(sitezb_src, sitez_dest, -1.0);        // Adds to sitez_dest
-  StoS_zbz(sitez_src, sitezb_dest, -1.0);        // Add to sitezb_dest
+  StoS_zbz(sitezb_src, sitez_dest, -1.0); // Adds to sitez_dest
+  StoS_zbz(sitez_src, sitezb_dest, -1.0); // Add to sitezb_dest
 
-  StoS_ebe(siteeb_src, site_dest, 0.5);        // Add to site_dest
-  StoS_ebe(site_src, siteeb_dest, 0.5);        // Add to siteeb_dest
+  StoS_ebe(siteeb_src, site_dest, 0.5);   // Add to site_dest
+  StoS_ebe(site_src, siteeb_dest, 0.5);   // Add to siteeb_dest
 
-  StoS_zbe(sitezb_src, site_dest, 0.5);        // Add to site_dest
-  StoS_zbe(site_src, sitezb_dest, 0.5);        // Add to sitezb_dest
+  StoS_zbe(sitezb_src, site_dest, 0.5);   // Add to site_dest
+  StoS_zbe(site_src, sitezb_dest, 0.5);   // Add to sitezb_dest
 #endif
 
-
 #ifdef VV
-LtoLb(link_src, linkb_dest);               // Adds to linkb_dest
-LbtoL(linkb_src, link_dest);               // Adds to link_dest
+  LtoLb(link_src, linkb_dest);            // Adds to linkb_dest
+  LbtoL(linkb_src, link_dest);            // Adds to link_dest
 
-LtoTb(link_src, thetab_dest);               // Adds to thetab_dest
-TbtoL(thetab_src, link_dest);               // Adds to link_dest
+  LtoTb(link_src, thetab_dest);           // Adds to thetab_dest
+  TbtoL(thetab_src, link_dest);           // Adds to link_dest
 
-DbplusTbtoLb(thetab_src,linkb_dest);       // Adds to linkb_dest
-DbminusLbtoTb(linkb_src,thetab_dest);      // Adds to thetab_dest
+  DbplusTbtoLb(thetab_src,linkb_dest);    // Adds to linkb_dest
+  DbminusLbtoTb(linkb_src,thetab_dest);   // Adds to thetab_dest
 #endif
 
 #ifdef SP
 DbplusPtoSz(plaq_src,sitez_dest);        // Adds to sitez_dest
 DbminusSztoP(sitez_src,plaq_dest);       // Adds to plaq_dest
 #endif
-
 
   // Copy local plaquette, link and site fermions into dest TwistFermion
   if (sign == 1) {
