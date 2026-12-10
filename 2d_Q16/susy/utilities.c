@@ -907,9 +907,9 @@ void detLtoS(matrix *src[NUMLINK], matrix *dest) {
 #endif
 
 #ifdef SS
-// TODO: These look like they can all be reduced to one that takes the scalar and site offset as an input arguments...
+// TODO: These look like they can all be reduced to two that take the scalar site offset as an input argument...
 
-//(1)
+// dest(n) += tr * {varphi(n) src(n) - src(n) varphi(n)
 void StoS_ebz(matrix *src, matrix *dest, Real tr) {
   register int i;
   register site *s;
@@ -921,119 +921,100 @@ void StoS_ebz(matrix *src, matrix *dest, Real tr) {
   }
 }
 
-//(2)
-
+// dest(n) += tr * {phi(n) src(n) - src(n) phi(n)
 void StoS_zbz(matrix *src, matrix *dest, Real tr) {
   register int i;
   register site *s;
   matrix tmat;
   FORALLSITES(i, s) {
-    mult_nn(&(s->phi), &(src[i]), &tmat);          // tmat = varphi(n)*etab(n)
-    mult_nn_dif(&(src[i]), &(s->phi), &tmat);      // tmat = varphi(n)*etab(n) - etab(n)varphi(n)
-    scalar_mult_sum_matrix(&tmat, tr, &dest[i]);    // dest[i] = dest[i] + 1.0*{ varphi(n)*etab(n) - etab(n)varphi }
+    mult_nn(&(s->phi), &(src[i]), &tmat);
+    mult_nn_dif(&(src[i]), &(s->phi), &tmat);
+    scalar_mult_sum_matrix(&tmat, tr, &dest[i]);
   }
 }
 
-
-
-//(3)
-
+// dest(n) += tr * {phibar(n) src(n) - src(n) phibar(n)
 void StoS_ebe(matrix *src, matrix *dest, Real tr) {
   register int i;
   register site *s;
   matrix tmat;
   FORALLSITES(i, s) {
-    mult_an(&(s->phi), &(src[i]), &tmat);          // tmat = varphi(n)*etab(n)
-    mult_na_dif(&(src[i]), &(s->phi), &tmat);      // tmat = varphi(n)*etab(n) - etab(n)varphi(n)
-    scalar_mult_sum_matrix(&tmat, tr, &dest[i]);    // dest[i] = dest[i] + 1.0*{ varphi(n)*etab(n) - etab(n)varphi }
+    mult_an(&(s->phi), &(src[i]), &tmat);
+    mult_na_dif(&(src[i]), &(s->phi), &tmat);
+    scalar_mult_sum_matrix(&tmat, tr, &dest[i]);
   }
 }
 
-
-
-//(4)
-
+// dest(n) += tr * {varphibar(n) src(n) - src(n) varphibar(n)
 void StoS_zbe(matrix *src, matrix *dest, Real tr) {
   register int i;
   register site *s;
   matrix tmat;
   FORALLSITES(i, s) {
-    mult_an(&(s->varphi), &(src[i]), &tmat);          // tmat = varphi(n)*etab(n)
-    mult_na_dif(&(src[i]), &(s->varphi), &tmat);      // tmat = varphi(n)*etab(n) - etab(n)varphi(n)
-    scalar_mult_sum_matrix(&tmat, tr, &dest[i]);    // dest[i] = dest[i] + 1.0*{ varphi(n)*etab(n) - etab(n)varphi }
+    mult_an(&(s->varphi), &(src[i]), &tmat);
+    mult_na_dif(&(src[i]), &(s->varphi), &tmat);
+    scalar_mult_sum_matrix(&tmat, tr, &dest[i]);
   }
 }
-
-
 #endif
 
 #ifdef VV
-//(1)
-
 // Term1
 // psi-psib
 // src = psi[NUMLINK], dest = psib[NUMLINK]
-
+// dest_mu(n) += -varphi(n) src_mu(n) + src_mu(n) varphi(n+mu)
 void LtoLb(matrix *src[NUMLINK], matrix *dest[NUMLINK]) {
-  register int i;
+  register int i, mu;
   register site *s;
-  int mu;
+  matrix *mat;
   msg_tag *tag[NUMLINK];
-  matrix tmat;
-
 
   tag[0] = start_gather_site(F_OFFSET(varphi), sizeof(matrix),
-                              goffset[0], EVENANDODD, gen_pt[0]);  // gen_pt[0]= varphi(n+0)
+                              goffset[0], EVENANDODD, gen_pt[0]);
 
   FORALLDIR(mu) {
-     if (mu < NUMLINK - 1)     // Start next gather
+    if (mu < NUMLINK - 1)     // Start next gather
       tag[mu + 1] = start_gather_site(F_OFFSET(varphi), sizeof(matrix),
-                              goffset[mu+1], EVENANDODD, gen_pt[mu+1]);  // gen_pt[mu]= varphi(n+mu)
+                              goffset[mu+1], EVENANDODD, gen_pt[mu+1]);
 
     wait_gather(tag[mu]);
-     FORALLSITES(i, s) {
-
-       mult_nn(&(s->varphi), &(src[mu][i]), &tmat);        // tmat = varphi(n)*psi_mu(n)
-       mult_nn_dif(&(src[mu][i]), (matrix *)(gen_pt[mu][i]),&tmat);      // tmat = varphi(n)*psi_mu(n) - psi_mu(n)varphi(n+mu)
-       scalar_mult_sum_matrix(&tmat,-1.0, &dest[mu][i]);    // dest[i] = dest[i] - 1.0*{varphi(n)*psi_mu(n) - bc[mu]psi_mu(n)varphi(n+mu) }
-
-      }
+    FORALLSITES(i, s) {
+      mat = (matrix *)(gen_pt[mu][i]);
+      mult_nn_dif(&(s->varphi), &(src[mu][i]), &(dest[mu][i]));
+      mult_nn_sum(&(src[mu][i]), mat, &(dest[mu][i]));
+    }
     cleanup_gather(tag[mu]);
-
-   }
+  }
 }
 
 // Term2
 // psib-psi
 // src = psib[NUMLINK], dest = psi[NUMLINK]
+// TODO: Is dest at site n or n+mu???
+// dest_mu(n) += -varphi(n+mu) src_mu(n) + src_mu(n) varphi(n)
 void LbtoL(matrix *src[NUMLINK], matrix *dest[NUMLINK]) {
   register int i;
   register site *s;
   int mu;
+  matrix *mat;
   msg_tag *tag[NUMLINK];
-  matrix tmat;
-
 
   tag[0] = start_gather_site(F_OFFSET(varphi), sizeof(matrix),
-                              goffset[0], EVENANDODD, gen_pt[0]);  // gen_pt[0]= varphi(n+0)
+                              goffset[0], EVENANDODD, gen_pt[0]);
 
   FORALLDIR(mu) {
-     if (mu < NUMLINK - 1)     // Start next gather
+    if (mu < NUMLINK - 1)     // Start next gather
       tag[mu + 1] = start_gather_site(F_OFFSET(varphi), sizeof(matrix),
-                              goffset[mu+1], EVENANDODD, gen_pt[mu+1]);  // gen_pt[mu]= varphi(n+mu)
+                              goffset[mu+1], EVENANDODD, gen_pt[mu+1]);
 
     wait_gather(tag[mu]);
-
      FORALLSITES(i, s) {
-
-       mult_nn((matrix *)(gen_pt[mu][i]), &(src[mu][i]), &tmat);          // tmat = varphi(n+mu)*psib_mu(n)
-       mult_nn_dif(&(src[mu][i]), &(s->varphi), &tmat);      // tmat = varphi(n+mu)*psib_mu(n) - psib_mu(n)varphi(n)
-       scalar_mult_sum_matrix(&tmat,-1.0, &dest[mu][i]);    // dest[i] = dest[i] - 1.0*{varphi(n+i)*psib_mu(n) - psib_mu(n)varphi(n)}
-
-      }
+       mat = (matrix *)(gen_pt[mu][i]);
+       mult_nn_dif(mat, &(src[mu][i]), &(dest[mu][i]));
+       mult_nn_sum(&(src[mu][i]), &(s->varphi), &(dest[mu][i]));
+    }
     cleanup_gather(tag[mu]);
-
-   }
+  }
 }
 
 //(2) thetabar,psi
@@ -1496,13 +1477,13 @@ void fermion_op(Twist_Fermion *src, Twist_Fermion *dest, int sign) {
   StoS_ebz(sitez_src, siteeb_dest, 1.0);  // Adds to siteeb_dest
 
   StoS_zbz(sitezb_src, sitez_dest, -1.0); // Adds to sitez_dest
-  StoS_zbz(sitez_src, sitezb_dest, -1.0); // Add to sitezb_dest
+  StoS_zbz(sitez_src, sitezb_dest, -1.0); // Adds to sitezb_dest
 
-  StoS_ebe(siteeb_src, site_dest, 0.5);   // Add to site_dest
-  StoS_ebe(site_src, siteeb_dest, 0.5);   // Add to siteeb_dest
+  StoS_ebe(siteeb_src, site_dest, 0.5);   // Adds to site_dest
+  StoS_ebe(site_src, siteeb_dest, 0.5);   // Adds to siteeb_dest
 
-  StoS_zbe(sitezb_src, site_dest, 0.5);   // Add to site_dest
-  StoS_zbe(site_src, sitezb_dest, 0.5);   // Add to sitezb_dest
+  StoS_zbe(sitezb_src, site_dest, 0.5);   // Adds to site_dest
+  StoS_zbe(site_src, sitezb_dest, 0.5);   // Adds to sitezb_dest
 #endif
 
 #ifdef VV
