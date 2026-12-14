@@ -524,13 +524,11 @@ void Dminus(matrix *src[NPLAQ], matrix *dest[NUMLINK]) {
 
 // -----------------------------------------------------------------
 // Term in action connecting site fermion to the link fermions
-// bc[mu](x) on psi_mu(x) eta(x + mu)
-// Add to dest instead of overwriting; note factor of 1/2
+// dest_mu(n) += tr * {bc[mu](x) eta(n + mu) Ubar_mu(n) - Ubar_mu(n) eta(n)}
 #ifdef SV
-void DbplusStoL(matrix *src, matrix *dest[NUMLINK]) {
-  register int i;
+void DbplusStoL(matrix *src, matrix *dest[NUMLINK], Real tr) {
+  register int i, mu;
   register site *s;
-  int mu;
   msg_tag *tag[NUMLINK];
   matrix tmat, *mat;
 
@@ -546,7 +544,7 @@ void DbplusStoL(matrix *src, matrix *dest[NUMLINK]) {
       mat = (matrix *)(gen_pt[mu][i]);
       scalar_mult_na(mat, &(s->link[mu]), s->bc[mu], &tmat);
       mult_an_dif(&(s->link[mu]), &(src[i]), &tmat);
-      scalar_mult_sum_matrix(&tmat, 0.5, &(dest[mu][i]));
+      scalar_mult_sum_matrix(&tmat, tr, &(dest[mu][i]));
     }
     cleanup_gather(tag[mu]);
   }
@@ -554,7 +552,6 @@ void DbplusStoL(matrix *src, matrix *dest[NUMLINK]) {
 
 
 //zetab,psib dplus
-
 void DplusSzbtoLb(matrix *src, matrix *dest[NUMLINK]) {
   register int i;
   register site *s;
@@ -990,12 +987,10 @@ void LtoLb(matrix *src[NUMLINK], matrix *dest[NUMLINK]) {
 // Term2
 // psib-psi
 // src = psib[NUMLINK], dest = psi[NUMLINK]
-// TODO: Is dest at site n or n+mu???
 // dest_mu(n) += -varphi(n+mu) src_mu(n) + src_mu(n) varphi(n)
 void LbtoL(matrix *src[NUMLINK], matrix *dest[NUMLINK]) {
-  register int i;
+  register int i, mu;
   register site *s;
-  int mu;
   matrix *mat;
   msg_tag *tag[NUMLINK];
 
@@ -1008,78 +1003,67 @@ void LbtoL(matrix *src[NUMLINK], matrix *dest[NUMLINK]) {
                               goffset[mu+1], EVENANDODD, gen_pt[mu+1]);
 
     wait_gather(tag[mu]);
-     FORALLSITES(i, s) {
-       mat = (matrix *)(gen_pt[mu][i]);
-       mult_nn_dif(mat, &(src[mu][i]), &(dest[mu][i]));
-       mult_nn_sum(&(src[mu][i]), &(s->varphi), &(dest[mu][i]));
+    FORALLSITES(i, s) {
+      mat = (matrix *)(gen_pt[mu][i]);
+      mult_nn_dif(mat, &(src[mu][i]), &(dest[mu][i]));
+      mult_nn_sum(&(src[mu][i]), &(s->varphi), &(dest[mu][i]));
     }
     cleanup_gather(tag[mu]);
   }
 }
 
 //(2) thetabar,psi
-
-
 // Term1
 // psi-thetab
 // src = psi[NUMLINK], dest = thetab[NUMLINK]
-
+// dest_mu(n) += -phi(n) src_mu(n) + src_mu(n) phi(n+mu)
 void LtoTb(matrix *src[NUMLINK], matrix *dest[NUMLINK]) {
-  register int i;
+  register int i, mu;
   register site *s;
-  int mu;
+  matrix *mat;
   msg_tag *tag[NUMLINK];
-  matrix tmat;
-
 
   tag[0] = start_gather_site(F_OFFSET(phi), sizeof(matrix),
-                              goffset[0], EVENANDODD, gen_pt[0]);  // gen_pt[0]= varphi(n+0)
+                              goffset[0], EVENANDODD, gen_pt[0]);
 
   FORALLDIR(mu) {
      if (mu < NUMLINK - 1)     // Start next gather
       tag[mu + 1] = start_gather_site(F_OFFSET(phi), sizeof(matrix),
-                              goffset[mu+1], EVENANDODD, gen_pt[mu+1]);  // gen_pt[mu]= varphi(n+mu)
+                              goffset[mu+1], EVENANDODD, gen_pt[mu+1]);
 
     wait_gather(tag[mu]);
-
-     FORALLSITES(i, s) {
-
-       mult_nn(&(s->phi), &(src[mu][i]), &tmat);          // tmat = varphi(n)*psi_mu(n)
-       mult_nn_dif(&(src[mu][i]), (matrix *)(gen_pt[mu][i]), &tmat);      // tmat = varphi(n)*psi_mu(n) - psi_mu(n)varphi(n+mu)
-       scalar_mult_sum_matrix(&tmat,-1.0, &dest[mu][i]);    // dest[i] = dest[i] - 1.0*{varphi(n)*psi_mu(n) - bc[mu]psi_mu(n)varphi(n+mu)}
-
-      }
+    FORALLSITES(i, s) {
+      mat = (matrix *)(gen_pt[mu][i]);
+      mult_nn_dif(&(s->phi), &(src[mu][i]), &(dest[mu][i]));
+      mult_nn_sum(&(src[mu][i]), mat, &(dest[mu][i]));
+    }
     cleanup_gather(tag[mu]);
-
-   }
+  }
 }
-
-
 
 // Term2
 // thetab-psi
 // src = thetab[NUMLINK], dest = psi[NUMLINK]
-
+// dest_mu(n) += -phi(n+mu) src_mu(n) + src_mu(n) phi(n)
 void TbtoL(matrix *src[NUMLINK], matrix *dest[NUMLINK]) {
-  register int i;
+  register int i, mu;
   register site *s;
-  int mu;
+  matrix *mat;
   msg_tag *tag[NUMLINK];
-  matrix tmat;
 
   tag[0] = start_gather_site(F_OFFSET(phi), sizeof(matrix),
-                              goffset[0], EVENANDODD, gen_pt[0]);  // gen_pt[0]= varphi(n+0)
+                              goffset[0], EVENANDODD, gen_pt[0]);
 
   FORALLDIR(mu) {
      if (mu < NUMLINK - 1)     // Start next gather
       tag[mu + 1] = start_gather_site(F_OFFSET(phi), sizeof(matrix),
-                              goffset[mu+1], EVENANDODD, gen_pt[mu+1]);  // gen_pt[mu]= varphi(n+mu)
+                              goffset[mu+1], EVENANDODD, gen_pt[mu+1]);
 
     wait_gather(tag[mu]);
     FORALLSITES(i, s) {
-      mult_nn((matrix *)(gen_pt[mu][i]), &(src[mu][i]), &tmat);          // tmat = varphi(n+mu)*psib_mu(n)
-      mult_nn_dif(&(src[mu][i]), &(s->phi), &tmat);       // tmat = varphi(n+mu)*psib_mu(n) - psib_mu(n)varphi(n)
-      scalar_mult_sum_matrix(&tmat,-1.0, &dest[mu][i]);    // dest[i] = dest[i] - 1.0*{varphi(n+mu)*psib_mu(n) - psib_mu(n)varphi(n)}
+      mat = (matrix *)(gen_pt[mu][i]);
+      mult_nn_dif(mat, &(src[mu][i]), &(dest[mu][i]));
+      mult_nn_sum(&(src[mu][i]), &(s->phi), &(dest[mu][i]));
     }
     cleanup_gather(tag[mu]);
   }
@@ -1087,6 +1071,8 @@ void TbtoL(matrix *src[NUMLINK], matrix *dest[NUMLINK]) {
 
 
 // TODO: DbplusTbtoLb and DbminusLbtoTb appear identical up to sgn_val --- merge...
+// dest_mu = sgn * {bc_{-rho} src_rho(n-rho) Ubar_nu(n+mu)
+//                - bc_mu Ubar_nu(n-nu) src_rho(n+mu)}
 void DbplusTbtoLb(matrix *src[NUMLINK], matrix *dest[NUMLINK]) {
   register int a, b, i, j, mu, nu, rho, opp_rho;
   register site *s;
@@ -1444,7 +1430,7 @@ void fermion_op(Twist_Fermion *src, Twist_Fermion *dest, int sign) {
 #endif
 
 #ifdef SV
-  DbplusStoL(site_src, link_dest);        // Adds to link_dest
+  DbplusStoL(site_src, link_dest, 0.5);   // Adds to link_dest
 
   // Site-to-link plaquette determinant contribution if G is non-zero
   // Only depends on Tr[eta(x)]
