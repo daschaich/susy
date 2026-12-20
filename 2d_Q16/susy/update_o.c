@@ -234,7 +234,7 @@ int update() {
   if (this_node == 0)
     xrandom = myrand(&node_prn);
   broadcast_float(&xrandom);
-  if (exp(-change) < (double)xrandom) {                               //exp(-ds)<r i.e. ds->+inf reject or eps ->inf [[ trajlength->inf or nstep -> 0 ]]
+  if (exp(-change) < (double)xrandom) {
     if (traj_length > 0.0) {
       gauge_field_copy(F_OFFSET(old_link[0]), F_OFFSET(link[0]));
       scalar_field_copy(F_OFFSET(old_phi), F_OFFSET(phi));
@@ -273,7 +273,7 @@ int update() {
     node0_printf("MONITOR_FORCE_GAUGE    %.4g %.4g\n",
                  gnorm / (double)(2 * nsteps[0]), max_gf);
     node0_printf("MONITOR_FORCE_SCALAR   %.4g %.4g\n",
-		    phi_norm / (double)(2 * nsteps[0]), max_phif);
+                 phi_norm / (double)(2 * nsteps[0]), max_phif);
     for (n = 0; n < Nroot; n++) {
       node0_printf("MONITOR_FORCE_FERMION%d %.4g %.4g\n",
                    n, fnorm[n] / (double)(2 * nsteps[0]), max_ff[n]);
