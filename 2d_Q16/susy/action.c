@@ -27,7 +27,6 @@ void compute_DmuBos() {
     mtag1 = start_gather_site(F_OFFSET(varphi), sizeof(matrix),
                               goffset[mu], EVENANDODD, gen_pt[1]);
 
-
     FORALLSITES(i, s) {
       mult_na(&(s->link[mu]), &(s->link[mu]), &(tempmat[i]));
       mult_an(&(s->link[mu]), &(s->link[mu]), &(tempmat2[i]));
@@ -273,12 +272,12 @@ double bmass_action() {
       tr = one_ov_N * realtrace(&(s->link[a]), &(s->link[a])) - 1.0;
       sum += tr * tr;
     }
-          
+
     tr = one_ov_N * realtrace(&(s->phi), &(s->phi)) - 1.0;
     sum += tr * tr;
     tr = one_ov_N * realtrace(&(s->varphi), &(s->varphi)) - 1.0;
-    sum += tr * tr;    
-#endif     
+    sum += tr * tr;
+#endif
   }
   sum *= kappa * bmass * bmass;
   g_doublesum(&sum);

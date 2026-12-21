@@ -833,9 +833,6 @@ void DminusTbtoSeb(matrix *src[NUMLINK], matrix *dest) {
     scalar_mult_matrix(&(dest[i]), 0.5, &(dest[i]));
 }
 #endif
-
-
-
 // -----------------------------------------------------------------
 
 
@@ -853,7 +850,7 @@ void DminusTbtoSeb(matrix *src[NUMLINK], matrix *dest) {
 void detLtoS(matrix *src[NUMLINK], matrix *dest) {
   register int i;
   register site *s;
-  int a, b;
+  int a, b, next;
   Real localG = 0.5 * C2 * G * sqrt((Real)NCOL);
   complex tc, tc2;
   msg_tag *tag[NUMLINK];
@@ -876,8 +873,17 @@ void detLtoS(matrix *src[NUMLINK], matrix *dest) {
       if (a == b)
         continue;
 
-      if (a == 0) {         // Start other gather (1, 0)
-        tag[0] = start_gather_field(Tr_Uinv[1], sizeof(complex),
+      // Start next gather unless we're doing the last (a=2, b=1)
+      next = b + 1;
+      if (next < NUMLINK && a + b < 2 * NUMLINK - 3) {
+        if (next == a)              // Next gather is actually (a, b + 2)
+          next++;
+        tag[next] = start_gather_field(Tr_Uinv[a], sizeof(complex),
+                                       goffset[next], EVENANDODD,
+                                       gen_pt[next]);
+      }
+      else if (next == NUMLINK) {   // Start next gather (a + 1, 0)
+        tag[0] = start_gather_field(Tr_Uinv[a + 1], sizeof(complex),
                                     goffset[0], EVENANDODD, gen_pt[0]);
       }
 
@@ -1479,8 +1485,8 @@ void fermion_op(Twist_Fermion *src, Twist_Fermion *dest, int sign) {
 #endif
 
 #ifdef SP
-DbplusPtoSz(plaq_src, sitez_dest);        // Adds to sitez_dest
-DbminusSztoP(sitez_src, plaq_dest);       // Adds to plaq_dest
+  DbplusPtoSz(plaq_src, sitez_dest);        // Adds to sitez_dest
+  DbminusSztoP(sitez_src, plaq_dest);       // Adds to plaq_dest
 #endif
 
   // Copy local plaquette, link and site fermions into dest TwistFermion
