@@ -124,18 +124,15 @@ int update_step(Twist_Fermion **src, Twist_Fermion ***psim) {
 
 
 // -----------------------------------------------------------------
-int update() {//src -> gsrc as src is already defined for EIG,etc.
-              //Will check if possible to go back
+int update() {
   int j, n, iters = 0;
   Real final_rsq;
   double startaction, endaction, change;
 #ifndef SMD_ALGORITHM
+  // "src" already defined for EIG and other targets
   Twist_Fermion **gsrc = malloc(sizeof(Twist_Fermion*) * Nroot);
 #endif
   Twist_Fermion ***psim = malloc(sizeof(Twist_Fermion**) * Nroot);
-
-  register int i,mu;
-  register site *s; //For the accept/reject step
 
   for (n = 0; n < Nroot; n++) {
 #ifndef SMD_ALGORITHM
@@ -146,8 +143,8 @@ int update() {//src -> gsrc as src is already defined for EIG,etc.
       psim[n][j] = malloc(sizeof(Twist_Fermion) * sites_on_node);
   }
 
-#ifdef SMD_ALGORITHM
   // Refresh the momenta
+#ifdef SMD_ALGORITHM
   smdmom(traj_length);
 #else
   ranmom();
