@@ -1,6 +1,48 @@
 // -----------------------------------------------------------------
 // Macros and declarations for communications routines com_*.c
 // Assume that the lattice is stored as an array of site structs
+
+// For non-MPI ('vanilla') running,
+// define static inline versions of the following functions:
+// mynode()               Return node number of this node
+// numnodes()             Return number of nodes
+// g_sync()               Provide a synchronization point for all nodes
+// g_intsum()             Sum an integer over all nodes
+// g_uint32sum()          Sum an unsigned 32-bit integer over all nodes
+// g_floatsum()           Sum a Real over all nodes
+// g_vecfloatsum()        Sum a vector of Reals over all nodes
+// g_doublesum()          Sum a double over all nodes
+// g_vecdoublesum()       Sum a vector of doubles over all nodes
+// g_complexsum()         Sum a generic precision complex number over all nodes
+// g_veccomplexsum()      Sum a vector of generic precision complex numbers
+//                          over all nodes
+// g_dcomplexsum()        Sum a double precision complex number over all nodes
+// g_vecdcomplexsum()     Sum a vector of double_complex over all nodes
+// g_xor32()              Find global exclusive or of 32-bit word
+// g_floatmax()           Find maximum Real over all nodes
+// g_doublemax()          Find maximum double over all nodes
+// broadcast_float()      Broadcast a Real from node 0 to all nodes
+// broadcast_double()     Broadcast a double from node 0 to all nodes
+// broadcast_complex()    Broadcast a generic precision complex number
+// broadcast_dcomplex()   Broadcast a double precision complex number
+// broadcast_bytes()      Broadcast a number of bytes
+// prepare_gather()       Allocate buffers for a previously declared gather
+//                          Will automatically be called from do_gather()
+//                          if not done before
+// do_gather()            Execute a previously declared gather
+// wait_gather()          Wait for receives to finish,
+//                          ensuring that the data have actually arrived,
+//                          and set pointers to received data
+// cleanup_gather()       Free all the buffers that were allocated
+//                          NB: The gathered data may soon disappear
+// cleanup_general_gather()
+//                        Free all the buffers that were allocated
+//                          NB: The gathered data may soon disappear
+// -----------------------------------------------------------------
+
+
+
+// -----------------------------------------------------------------
 #ifndef _COMDEFS_H
 #define _COMDEFS_H
 #include "../include/int32type.h"
@@ -31,10 +73,18 @@ typedef struct msg_tag msg_tag;
 void initialize_machine(int *argc, char ***argv);
 void normal_exit(int status);
 void terminate(int status);
-char* machine_type();
-int mynode();
-int numnodes();
-void g_sync();
+char* machine_type(void);
+
+#ifdef MPI
+int mynode(void);
+int numnodes(void);
+#else
+static inline int mynode(void) { return 0; }
+static inline int numnodes(void) { return 1; }
+#endif
+
+#ifdef MPI
+void g_sync(void);
 void g_intsum(int *ipt);
 void g_uint32sum(u_int32type *pt);
 void g_floatsum(Real *fpt);
@@ -53,16 +103,38 @@ void broadcast_double(double *dpt);
 void broadcast_complex(complex *cpt);
 void broadcast_dcomplex(double_complex *cpt);
 void broadcast_bytes(char *buf, int size);
+#else
+static inline void g_sync(void) { };
+static inline void g_intsum(int *ipt) { };
+static inline void g_uint32sum(u_int32type *pt) { };
+static inline void g_floatsum(Real *fpt) { };
+static inline void g_vecfloatsum(Real *fpt, int nReals) { };
+static inline void g_doublesum(double *dpt) { };
+static inline void g_vecdoublesum(double *dpt, int ndoubles) { };
+static inline void g_complexsum(complex *cpt) { };
+static inline void g_veccomplexsum(complex *cpt, int ncomplex) { };
+static inline void g_dcomplexsum(double_complex *cpt) { };
+static inline void g_vecdcomplexsum(double_complex *cpt, int ncomplex) { };
+static inline void g_xor32(u_int32type *pt ) { };
+static inline void g_floatmax(Real *fpt) { };
+static inline void g_doublemax(double *dpt) { };
+static inline void broadcast_float(Real *fpt) { };
+static inline void broadcast_double(double *dpt) { };
+static inline void broadcast_complex(complex *cpt) { };
+static inline void broadcast_dcomplex(double_complex *cpt) { };
+static inline void broadcast_bytes(char *buf, size_t size) { };
+#endif
+
 void send_integer(int tonode, int *address);
 void send_field(char *buf, int size, int tonode);
 void receive_integer(int fromnode, int *address);
 void get_field(char *buf, int size, int fromnode);
 
-double dclock_cpu();
-double dclock();
-void time_stamp(char *msg);
+double dclock_cpu(void);
+double dclock(void);
+void time_stamp(const char *msg);
 
-void make_nn_gathers();
+void make_nn_gathers(void);
 void sort_four_gathers(int index);
 #define sort_four_neighborlists sort_four_gathers
 
@@ -83,10 +155,17 @@ msg_tag* declare_gather_site(
          one of EVEN, ODD or EVENANDODD. */
   char **dest);  /* one of the vectors of pointers */
 
+#ifdef MPI
 void prepare_gather(msg_tag *mbuf);
 void do_gather(msg_tag *mbuf);
 void wait_gather(msg_tag *mbuf);
 void cleanup_gather(msg_tag *mbuf);
+#else
+static inline void prepare_gather(msg_tag *mbuf) { };
+static inline void do_gather(msg_tag *mbuf) { };
+static inline void wait_gather(msg_tag *mbuf) { };
+static inline void cleanup_gather(msg_tag *mbuf) { };
+#endif
 
 msg_tag* start_gather_site(
   field_offset field, /* which field? Some member of structure "site" */
@@ -166,6 +245,10 @@ msg_tag* start_general_gather_field(
  char **dest);   /* one of the vectors of pointers */
 
 void wait_general_gather(msg_tag *mbuf);
+#ifdef MPI
 void cleanup_general_gather(msg_tag *mbuf);
+#else
+static inline void cleanup_general_gather(msg_tag *mbuf) { };
+#endif
 #endif
 // -----------------------------------------------------------------

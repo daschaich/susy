@@ -508,7 +508,7 @@ double dclock() {
 #endif
 
 // Print time stamp
-void time_stamp(char *msg) {
+void time_stamp(const char *msg) {
   time_t time_stamp;
 
   if (mynode() == 0) {
