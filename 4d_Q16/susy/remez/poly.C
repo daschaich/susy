@@ -1,5 +1,5 @@
 // -----------------------------------------------------------------
-// Code for making rational functions for N=4 SYM
+// Code for making rational functions for lattice susy
 // Based on poly4.C by Doug Toussaint
 
 // Usage: poly < [params_in_file] > [params_rhmc_file]
@@ -105,8 +105,9 @@ int work(int Nroot, int order, double lambda_low,  double lambda_high,
   }
   fclose(error_file);
 
-  delete res;
-  delete pole;
+  delete [] res;
+  delete [] pole;
+  return 0;
 }
 // -----------------------------------------------------------------
 
