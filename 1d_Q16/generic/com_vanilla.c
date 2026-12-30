@@ -1,75 +1,42 @@
 // -----------------------------------------------------------------
-// Communications routines for single processor machines
-// Trivial version: there is only one node, every site is on node
-/* Exported Functions:
-   initialize_machine()   Do machine dependent setup at the very beginning
-   normal_exit()          Close communications and exit
-   terminate()            Halt program abruptly and exit
-   machine_type()         Return string describing communications architecture
-   mynode()               Return node number of this node
-   numnodes()             Return number of nodes
-   g_sync()               Provide a synchronization point for all nodes
-   g_floatsum()           Sum a Real over all nodes
-   g_vecfloatsum()        Sum a vector of Reals over all nodes
-   g_doublesum()          Sum a double over all nodes
-   g_vecdoublesum()       Sum a vector of doubles over all nodes
-   g_complexsum()         Sum a generic precision complex number over all nodes
-   g_veccomplexsum()      Sum a vector of generic precision complex numbers
-                            over all nodes
-   g_dcomplexsum()        Sum a double precision complex number over all nodes
-   g_vecdcomplexsum()     Sum a vector of double_complex over all nodes
-   g_xor32()              Find global exclusive or of 32-bit word
-   g_floatmax()           Find maximum Real over all nodes
-   g_doublemax()          Find maximum double over all nodes
-   broadcast_float()      Broadcast a generic precision number from
-                            node 0 to all nodes
-   broadcast_double()     Broadcast a double precision number
-   broadcast_complex()    Broadcast a generic precision complex number
-   broadcast_dcomplex()   Broadcast a double precision complex number
-   broadcast_bytes()      Broadcast a number of bytes
-   send_integer()         Send an integer to one other node
-   receive_integer()      Receive an integer
-   send_field()           Send a field to one other node
-   get_field()            Receive a field from some other node
-   dclock()               Return a double precision time, with arbitrary zero
-   time_stamp()           Print wall clock time with message
-   make_nn_gathers()      Make all necessary lists for communications with
-                            nodes containing neighbor sites
-   make_gather()          Calculate and store necessary communications lists
-                            for a given gather mapping
-   declare_gather_site()  Create a message tag that defines specific details
-                            of a gather to be used later
-   declare_gather_field() Create a message tag that defines specific
-                            details of a gather from field to be used later
-   prepare_gather()       Optional call that allocates buffers for a previously
-                            declared gather.  Will automatically be called from
-                            do_gather() if not done before
-   do_gather()            Execute a previously declared gather
-   wait_gather()          Wait for receives to finish, insuring that the
-                            data has actually arrived
-   cleanup_gather()       Free all the buffers that were allocated, WHICH
-                            MEANS THAT THE GATHERED DATA MAY SOON DISAPPEAR
-   accumulate_gather()    Combine gathers into single message tag
-   declare_accumulate_gather_site()   Do declare_gather_site() and
-                                      accumulate_gather() in single step
-   declare_accumulate_gather_field()  Do declare_gather_field() and
-                                      accumulate_gather() in single step
-   start_gather_site()    Older function which does declare/prepare/do_gather
-                           in a single step
-   start_gather_field()   Older function which does
-                               declare/prepare/do_gather_field
-   start_general_gather_site()  starts asynchronous sends and receives required
-                             to gather fields at arbitrary displacement.
-   start_general_gather_field() starts asynchronous sends and receives
-                             required to gather neighbors from an
-                                array of fields
-   wait_general_gather()   waits for receives to finish, insuring that the
-                             data has actually arrived, and sets pointers to
-           received data.
-   cleanup_general_gather()  frees all the buffers that were allocated, WHICH
-                               MEANS THAT THE GATHERED DATA MAY SOON DISAPPEAR.
-*/
-
+// Communications routines for single-processor machines
+// Exported functions:
+// initialize_machine()   Do machine dependent setup at the very beginning
+// normal_exit()          Close communications and exit
+// terminate()            Halt program abruptly and exit
+// machine_type()         Return string describing communications architecture
+// send_integer()         Send an integer to one other node
+// receive_integer()      Receive an integer
+// send_field()           Send a field to one other node
+// get_field()            Receive a field from some other node
+// dclock()               Return a double precision time, with arbitrary zero
+// time_stamp()           Print wall clock time with message
+// make_nn_gathers()      Make all necessary lists for communications with
+//                          nodes containing neighbor sites
+// make_gather()          Calculate and store necessary communications lists
+//                          for a given gather mapping
+// declare_gather_site()  Create a message tag that defines specific
+//                          details of a site gather to be used later
+// declare_gather_field() Create a message tag that defines specific
+//                          details of a field gather to be used later
+// accumulate_gather()    Combine gathers into single message tag
+// declare_accumulate_gather_site()
+//                        Do declare_gather_site() and accumulate_gather()
+//                          in single step
+// declare_accumulate_gather_field()
+//                        Do declare_gather_field() and accumulate_gather()
+//                          in single step
+// start_gather_site()    Declare/prepare/do site gather in a single step
+// start_gather_field()   Declare/prepare/do field gather in a single step
+// start_general_gather_site()
+//                        Start asynchronous sends and receives required
+//                          to gather site data at arbitrary displacement
+// start_general_gather_field()
+//                        Start asynchronous sends and receives required to
+//                          gather field data at arbitrary displacement
+// wait_general_gather()  Wait for receives to finish, ensuring that the
+//                          data have actually arrived,
+//                          and set pointers to received data
 #include <time.h>
 #include "generic_includes.h"
 
@@ -131,6 +98,7 @@ void initialize_machine(int *argc, char ***argv) {
 // Normal exit for scalar processes
 void normal_exit(int status) {
   time_stamp("exit");
+  fflush(stdout);
   exit(status);
 }
 
@@ -146,97 +114,6 @@ void terminate(int status) {
 static char name[]="Scalar processor";
 char* machine_type() {
   return name;
-}
-
-// Return this node number
-int mynode() {
-  return 0;
-}
-
-// Return number of nodes
-int numnodes() {
-  return 1;
-}
-
-// Synchronize all nodes
-void g_sync() {
-}
-
-// Sum signed integer over all nodes
-void g_intsum(int *ipt) {
-}
-
-// Sum unsigned 32-bit integer type
-void g_uint32sum(u_int32type *pt) {
-}
-
-// Sum Real over all nodes
-void g_floatsum(Real *fpt) {
-}
-
-// Sum a vector of Reals over all nodes
-void g_vecfloatsum(Real *fpt, int length) {
-}
-
-// Sum double over all nodes
-void g_doublesum(double *dpt) {
-}
-
-// Sum a vector of doubles over all nodes
-void g_vecdoublesum(double *dpt, int ndoubles) {
-}
-
-// Sum complex over all nodes
-void g_complexsum(complex *cpt) {
-}
-
-// Sum a vector of complex over all nodes
-void g_veccomplexsum(complex *cpt, int ncomplex) {
-}
-
-// Sum double_complex over all nodes
-void g_dcomplexsum(double_complex *cpt) {
-}
-
-// Sum a vector of double_complex over all nodes
-void g_vecdcomplexsum(double_complex *cpt, int ncomplex) {
-}
-
-// Global exclusive or acting on u_int32type
-void g_xor32(u_int32type *pt) {
-}
-
-// Find maximum of Real over all nodes
-void g_floatmax(Real *fpt) {
-}
-
-// Find maximum of double over all nodes
-void g_doublemax(double *dpt) {
-}
-// -----------------------------------------------------------------
-
-
-
-// -----------------------------------------------------------------
-// Broadcasts
-// Broadcast Real from node zero
-void broadcast_float(Real *fpt) {
-}
-
-// Broadcast double from node zero
-void broadcast_double(double *dpt) {
-}
-
-// Broadcast generic-precision complex number from node zero
-void broadcast_complex(complex *cpt) {
-}
-
-// Broadcast double-precision complex number from node zero
-void broadcast_dcomplex(double_complex *cpt) {
-}
-
-// Broadcast bytes from node 0 to all others
-void broadcast_bytes(char *buf, int size) {
 }
 // -----------------------------------------------------------------
 
@@ -301,7 +178,7 @@ double dclock() {
 #endif
 
 // Print time stamp
-void time_stamp(char *msg) {
+void time_stamp(const char *msg) {
   time_t time_stamp;
 
   time(&time_stamp);
@@ -318,7 +195,7 @@ void time_stamp(char *msg) {
 // Used by make_gather for nearest neighbor gathers
 static void neighbor_coords_special(
   int t,                            // Coordinates of site
-  int *dirpt,                       // Direction (eg TUP)
+  int *dirpt,                       // Direction (e.g., TUP)
   int fb,                           // Forwards/backwards
   int *t2p)                         // Pointers to coordinates of neighbor
 {
@@ -539,9 +416,9 @@ int make_gather(
    example:
   msg_tag *tag;
   tag = declare_gather_site(F_OFFSET(phi), sizeof(vector), TUP,
-                        EVEN, gen_pt[0]);
-        prepare_gather(tag);  ** this step is optional **
-        do_gather(tag);
+                            EVEN, gen_pt[0]);
+  prepare_gather(tag);  ** this step is optional **
+  do_gather(tag);
     ** do other stuff, but don't modify tag or gen_pt[0] **
   wait_gather(tag);
     ** gen_pt[0][i] now contains the address of the phi
@@ -593,22 +470,6 @@ msg_tag* declare_strided_gather(
     }
   }
   return NULL;
-}
-
-// Allocate buffers for gather
-void prepare_gather(msg_tag *mtag) {
-}
-
-// Actually execute the gather using mtag returned by start_gather_site
-void do_gather(msg_tag *mtag) {
-}
-
-// Wait for gather to finish
-void wait_gather(msg_tag *mtag) {
-}
-
-// Free buffers associated with message tag
-void cleanup_gather(msg_tag *mtag) {
 }
 // -----------------------------------------------------------------
 
@@ -839,7 +700,7 @@ msg_tag* start_general_strided_gather(
   char *field,          /* source buffer aligned to desired field */
   int stride,           /* bytes between fields in source buffer */
   int size,   /* size in bytes of the field (eg sizeof(vector))*/
-  int displacement,  /* displacement to gather from. four components */
+  int displacement,  /* displacement to gather from. one component */
   int subl,   /* subl of sites whose neighbors we gather.
          It is EVENANDODD, if all sublattices are done. */
   char **dest)   /* one of the vectors of pointers */
@@ -885,33 +746,29 @@ msg_tag* start_general_strided_gather(
 msg_tag* start_general_gather_site(
   field_offset field, /* which field? Some member of structure "site" */
   int size,   /* size in bytes of the field (eg sizeof(vector))*/
-  int displacement,  /* displacement to gather from. four components */
+  int displacement,  /* displacement to gather from */
   int parity,   /* parity of sites to which we gather.
          one of EVEN, ODD or EVENANDODD. */
   char **dest)   /* one of the vectors of pointers */
 {
   return start_general_strided_gather((char *)lattice + field, sizeof(site),
-               size, displacement, parity, dest);
+                                      size, displacement, parity, dest);
 }
 
 msg_tag* start_general_gather_field(
   void *field,         /* which field? Pointer returned by malloc() */
   int size,   /* size in bytes of the field (eg sizeof(vector))*/
-  int displacement,  /* displacement to gather from. four components */
+  int displacement,  /* displacement to gather from */
   int parity,   /* parity of sites to which we gather.
          one of EVEN, ODD or EVENANDODD. */
   char **dest)   /* one of the vectors of pointers */
 {
   return start_general_strided_gather((char *)field, size, size,
-               displacement, parity, dest);
+                                      displacement, parity, dest);
 }
 
 // Wait for a general gather to complete
 void wait_general_gather(msg_tag *mtag) {
   g_gather_flag = 0;
-}
-
-// Free memory associated with general gather
-void cleanup_general_gather(msg_tag *mtag) {
 }
 // -----------------------------------------------------------------

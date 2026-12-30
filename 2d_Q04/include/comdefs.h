@@ -231,7 +231,7 @@ void declare_accumulate_gather_field(
 msg_tag* start_general_gather_site(
   field_offset field, /* which field? Some member of structure "site" */
   int size,   /* size in bytes of the field (eg sizeof(vector))*/
-  int *displacement,  /* displacement to gather from. four components */
+  int *displacement,  /* displacement to gather from. two components */
   int parity,   /* parity of sites to which we gather.
          one of EVEN, ODD or EVENANDODD. */
   char **dest);  /* one of the vectors of pointers */
@@ -239,7 +239,7 @@ msg_tag* start_general_gather_site(
 msg_tag* start_general_gather_field(
  void *field,          /* which field? Pointer returned by malloc() */
  int size,    /* size in bytes of the field (eg sizeof(vector))*/
- int *displacement, /* displacement to gather from. four components */
+ int *displacement, /* displacement to gather from. two components */
  int parity,    /* parity of sites to which we gather.
          one of EVEN, ODD or EVENANDODD. */
  char **dest);   /* one of the vectors of pointers */

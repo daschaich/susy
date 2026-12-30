@@ -20,9 +20,8 @@
 // g_xor32()              Find global exclusive or of 32-bit word
 // g_floatmax()           Find maximum Real over all nodes
 // g_doublemax()          Find maximum double over all nodes
-// broadcast_float()      Broadcast a generic precision number from
-//                          node 0 to all nodes
-// broadcast_double()     Broadcast a double precision number
+// broadcast_float()      Broadcast a Real from node 0 to all nodes
+// broadcast_double()     Broadcast a double from node 0 to all nodes
 // broadcast_complex()    Broadcast a generic precision complex number
 // broadcast_dcomplex()   Broadcast a double precision complex number
 // broadcast_bytes()      Broadcast a number of bytes
@@ -67,12 +66,12 @@
 // start_general_gather_field()
 //                        Start asynchronous sends and receives required to
 //                          gather field data at arbitrary displacement
-// wait_general_gather()  Wait for receives to finish, insuring that the
+// wait_general_gather()  Wait for receives to finish, ensuring that the
 //                          data have actually arrived,
 //                          and set pointers to received data
 // cleanup_general_gather()
 //                        Free all the buffers that were allocated
-//                          NB: the gathered data may soon disappear
+//                          NB: The gathered data may soon disappear
 #include <time.h>
 #include "generic_includes.h"
 #include <mpi.h>
@@ -82,9 +81,9 @@
 #define OUR_MPI_REAL MPI_DOUBLE
 #endif
 
-#define NOWHERE -1  // Not an index in array of fields
+#define NOWHERE -1      // Not an index in array of fields
 
-/* message types used here */
+// Message types used here
 #define SEND_INTEGER_ID    1  /* send an integer to one other node */
 #define SEND_FIELD_ID      2  /* id of field sent from one node to another */
 #define GENERAL_GATHER_ID  3  /* id used by general_gather routines */
@@ -328,7 +327,7 @@ void g_vecfloatsum(Real *fpt, int length) {
   int i;
   Real *work = malloc(sizeof *work * length);
   MPI_Allreduce(fpt, work, length, OUR_MPI_REAL, MPI_SUM, MPI_COMM_WORLD);
-  for (i = 0; i<length; i++)
+  for (i = 0; i < length; i++)
     fpt[i] = work[i];
   free(work);
 }
@@ -543,7 +542,7 @@ void sort_four_gathers(int index) {
 // Used by make_gather for nearest neighbor gathers
 static void neighbor_coords_special(
   int x, int t,                     // Coordinates of site
-  int *dirpt,                       // Direction (eg XUP)
+  int *dirpt,                       // Direction (e.g., XUP)
   int fb,                           // Forwards/backwards
   int *x2p, int *t2p)
                                     // Pointers to coordinates of neighbor
@@ -572,7 +571,7 @@ void make_nn_gathers() {
     terminate(1);
   }
 
-  gather_array_len = 8;
+  gather_array_len = 4;
   gather_array = malloc(sizeof *gather_array * gather_array_len);
   if (gather_array == NULL) {
     printf("make_nn_gathers: node%d can't malloc gather_array\n", this_node);
@@ -644,7 +643,7 @@ static void sort_site_list(
   int *args,          /* arguments to pass to function */
   int forw_back)  /* look forwards or backwards in map */
 {
-  register int j,k,in1,in2,flag;
+  register int j, k, in1, in2, flag;
   register site *s;
   int x, t;
   int *key;
@@ -1429,7 +1428,7 @@ msg_tag* declare_gather_site(
   char **dest)   /* one of the vectors of pointers */
 {
   return declare_strided_gather((char *)lattice + field, sizeof(site), size,
-         index, parity, dest);
+                                index, parity, dest);
 }
 
 // Old style gather routine: declare and start in one call
@@ -1549,7 +1548,7 @@ msg_tag* start_gather_field(
                                   XUP, EVEN, gen_pt1);
  with
    mtag = declare_gather_site(F_OFFSET(phi), sizeof(vector), XUP,
-                    EVEN, gen_pt1);
+                              EVEN, gen_pt1);
  since they do the same thing, however the first form is a bit more uniform
  in the given example.
 */
@@ -1677,7 +1676,7 @@ void declare_accumulate_gather_site(
   char **dest)   /* one of the vectors of pointers */
 {
   declare_accumulate_strided_gather(mmtag, (char *)lattice + field,
-             sizeof(site), size, index, parity, dest);
+                                    sizeof(site), size, index, parity, dest);
 }
 
 // Declare and merge gather from an array of fields
@@ -1691,8 +1690,8 @@ void declare_accumulate_gather_field(
          one of EVEN, ODD or EVENANDODD. */
   char **dest)   /* one of the vectors of pointers */
 {
-  declare_accumulate_strided_gather(mmtag, field, size, size, index, parity,
-             dest);
+  declare_accumulate_strided_gather(mmtag, field, size, size, index,
+                                    parity, dest);
 }
 // -----------------------------------------------------------------
 
@@ -1963,7 +1962,7 @@ msg_tag* start_general_strided_gather(
 msg_tag* start_general_gather_site(
   field_offset field, /* which field? Some member of structure "site" */
   int size,   /* size in bytes of the field (eg sizeof(vector))*/
-  int *displacement,  /* displacement to gather from. four components */
+  int *displacement,  /* displacement to gather from. two components */
   int parity,   /* parity of sites to which we gather.
          one of EVEN, ODD or EVENANDODD. */
   char **dest)   /* one of the vectors of pointers */

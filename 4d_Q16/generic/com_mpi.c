@@ -507,7 +507,7 @@ double dclock() {
 #endif
 
 // Print time stamp
-void time_stamp(char *msg) {
+void time_stamp(const char *msg) {
   time_t time_stamp;
 
   if (mynode() == 0) {
@@ -594,7 +594,7 @@ void make_nn_gathers() {
                 ALLOW_EVEN_ODD, gather_parity);
   }
 
-  // Sort into desired order to use use XUP, XDOWN, etc.
+  // Sort into desired order to use XUP, XDOWN, etc.
   // as argument in nearest-neighbor gathers
   sort_eight_gathers(0);
 }
@@ -773,7 +773,7 @@ static comlink* make_send_receive_list(
   }
 
   /* clear neighbor_numbers, to be used as counters now */
-  for (subl=0; subl<2; subl++) {
+  for (subl = 0; subl < 2; subl++) {
     for (i = 0; i < numnodes(); i++)
       sbuf[subl][i] = 0;
   }
@@ -1438,7 +1438,7 @@ msg_tag* declare_gather_site(
   char **dest)   /* one of the vectors of pointers */
 {
   return declare_strided_gather((char *)lattice + field, sizeof(site), size,
-         index, parity, dest);
+                                index, parity, dest);
 }
 
 // Old style gather routine: declare and start in one call
@@ -1558,7 +1558,7 @@ msg_tag* start_gather_field(
                                   XUP, EVEN, gen_pt1);
  with
    mtag = declare_gather_site(F_OFFSET(phi), sizeof(vector), XUP,
-                    EVEN, gen_pt1);
+                              EVEN, gen_pt1);
  since they do the same thing, however the first form is a bit more uniform
  in the given example.
 */
@@ -1686,7 +1686,7 @@ void declare_accumulate_gather_site(
   char **dest)   /* one of the vectors of pointers */
 {
   declare_accumulate_strided_gather(mmtag, (char *)lattice + field,
-             sizeof(site), size, index, parity, dest);
+                                    sizeof(site), size, index, parity, dest);
 }
 
 // Declare and merge gather from an array of fields
@@ -1700,8 +1700,8 @@ void declare_accumulate_gather_field(
          one of EVEN, ODD or EVENANDODD. */
   char **dest)   /* one of the vectors of pointers */
 {
-  declare_accumulate_strided_gather(mmtag, field, size, size, index, parity,
-             dest);
+  declare_accumulate_strided_gather(mmtag, field, size, size, index,
+                                    parity, dest);
 }
 // -----------------------------------------------------------------
 

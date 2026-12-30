@@ -64,7 +64,7 @@
 // start_general_gather_field()
 //                        Start asynchronous sends and receives required to
 //                          gather field data at arbitrary displacement
-// wait_general_gather()  Wait for receives to finish, insuring that the
+// wait_general_gather()  Wait for receives to finish, ensuring that the
 //                          data have actually arrived,
 //                          and set pointers to received data
 // cleanup_general_gather()
@@ -218,13 +218,13 @@ void initialize_machine(int *argc, char ***argv) {
   // Check if 32 bit int is set correctly
 #ifdef SHORT_IS_32BIT
   if (sizeof(unsigned short) != 4) {
-    printf("node%i: SHORT_IS_32BIT is set but sizeof(unsigned short) = %i\n",
+    printf("node%d: SHORT_IS_32BIT is set but sizeof(unsigned short) = %d\n",
            mynode(), sizeof(unsigned short));
     terminate(1);
   }
 #else
   if (sizeof(unsigned int) != 4) {
-    printf("node%i: SHORT_IS_32BIT is not set but sizeof(unsigned int) = %i\n",
+    printf("node%d: SHORT_IS_32BIT is not set but sizeof(unsigned int) = %d\n",
            mynode(), (int)sizeof(unsigned int));
     terminate(1);
   }
@@ -523,19 +523,18 @@ void time_stamp(char *msg) {
 // Find coordinates of neighbor
 // Used by make_gather for nearest neighbor gathers
 static void neighbor_coords_special(
-  int t,                     // Coordinates of site
+  int t,                            // Coordinates of site
   int *dirpt,                       // Direction (e.g., TUP)
   int fb,                           // Forwards/backwards
-  int *t2p)
-                                    // Pointers to coordinates of neighbor
+  int *t2p)                         // Pointers to coordinates of neighbor
 {
   int dir;
 
   dir = (fb==FORWARDS) ? *dirpt : OPP_DIR(*dirpt);
   *t2p = t;
   switch(dir) {
-    case TUP   : *t2p = (t + 1) % nt;       break;
-    case TDOWN : *t2p = (t + nt - 1) % nt;  break;
+    case TUP   : *t2p = (t + 1) % nt;      break;
+    case TDOWN : *t2p = (t + nt - 1) % nt; break;
     default: printf("BOTCH: bad direction\n"); terminate(1);
   }
 }
@@ -550,7 +549,7 @@ void make_nn_gathers() {
     terminate(1);
   }
 
-  gather_array_len = 8;
+  gather_array_len = 2;
   gather_array = malloc(sizeof *gather_array * gather_array_len);
   if (gather_array == NULL) {
     printf("make_nn_gathers: node%d can't malloc gather_array\n", this_node);
@@ -562,9 +561,10 @@ void make_nn_gathers() {
   else
     gather_parity = SWITCH_PARITY;
 
-  i = TUP;
+  i = TUP; // Hack to reuse higher dimensional functions
   make_gather(neighbor_coords_special, &i, WANT_INVERSE,
               ALLOW_EVEN_ODD, gather_parity);
+
   // Already in desired order, no need to sort
 }
 // -----------------------------------------------------------------
@@ -861,7 +861,7 @@ int make_gather(
   if (n_gathers > gather_array_len) {
     gather_array_len = n_gathers;
     gather_array = realloc(gather_array,
-                           gather_array_len * sizeof(*gather_array));
+                           sizeof(*gather_array) * gather_array_len);
   }
 
   dir = n_gathers - 1;  // Index of gather we are working on
@@ -1403,7 +1403,7 @@ msg_tag* declare_gather_site(
   char **dest)   /* one of the vectors of pointers */
 {
   return declare_strided_gather((char *)lattice + field, sizeof(site), size,
-         index, parity, dest);
+                                index, parity, dest);
 }
 
 // Old style gather routine: declare and start in one call
@@ -1523,7 +1523,7 @@ msg_tag* start_gather_field(
                                   TUP, EVEN, gen_pt1);
  with
    mtag = declare_gather_site(F_OFFSET(phi), sizeof(vector), TUP,
-                    EVEN, gen_pt1);
+                              EVEN, gen_pt1);
  since they do the same thing, however the first form is a bit more uniform
  in the given example.
 */
@@ -1651,7 +1651,7 @@ void declare_accumulate_gather_site(
   char **dest)   /* one of the vectors of pointers */
 {
   declare_accumulate_strided_gather(mmtag, (char *)lattice + field,
-             sizeof(site), size, index, parity, dest);
+                                    sizeof(site), size, index, parity, dest);
 }
 
 // Declare and merge gather from an array of fields
@@ -1665,8 +1665,8 @@ void declare_accumulate_gather_field(
          one of EVEN, ODD or EVENANDODD. */
   char **dest)   /* one of the vectors of pointers */
 {
-  declare_accumulate_strided_gather(mmtag, field, size, size, index, parity,
-             dest);
+  declare_accumulate_strided_gather(mmtag, field, size, size, index,
+                                    parity, dest);
 }
 // -----------------------------------------------------------------
 

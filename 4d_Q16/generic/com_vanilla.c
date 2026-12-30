@@ -5,26 +5,6 @@
 // normal_exit()          Close communications and exit
 // terminate()            Halt program abruptly and exit
 // machine_type()         Return string describing communications architecture
-// mynode()               Return node number of this node
-// numnodes()             Return number of nodes
-// g_sync()               Provide a synchronization point for all nodes
-// g_floatsum()           Sum a Real over all nodes
-// g_vecfloatsum()        Sum a vector of Reals over all nodes
-// g_doublesum()          Sum a double over all nodes
-// g_vecdoublesum()       Sum a vector of doubles over all nodes
-// g_complexsum()         Sum a generic precision complex number over all nodes
-// g_veccomplexsum()      Sum a vector of generic precision complex numbers
-//                          over all nodes
-// g_dcomplexsum()        Sum a double precision complex number over all nodes
-// g_vecdcomplexsum()     Sum a vector of double_complex over all nodes
-// g_xor32()              Find global exclusive or of 32-bit word
-// g_floatmax()           Find maximum Real over all nodes
-// g_doublemax()          Find maximum double over all nodes
-// broadcast_float()      Broadcast a Real from node 0 to all nodes
-// broadcast_double()     Broadcast a double from node 0 to all nodes
-// broadcast_complex()    Broadcast a generic precision complex number
-// broadcast_dcomplex()   Broadcast a double precision complex number
-// broadcast_bytes()      Broadcast a number of bytes
 // send_integer()         Send an integer to one other node
 // receive_integer()      Receive an integer
 // send_field()           Send a field to one other node
@@ -42,15 +22,6 @@
 //                          details of a site gather to be used later
 // declare_gather_field() Create a message tag that defines specific
 //                          details of a field gather to be used later
-// prepare_gather()       Allocate buffers for a previously declared gather
-//                          Will automatically be called from do_gather()
-//                          if not done before
-// do_gather()            Execute a previously declared gather
-// wait_gather()          Wait for receives to finish,
-//                          ensuring that the data have actually arrived,
-//                          and set pointers to received data
-// cleanup_gather()       Free all the buffers that were allocated
-//                          NB: The gathered data may soon disappear
 // accumulate_gather()    Combine gathers into single message tag
 // declare_accumulate_gather_site()
 //                        Do declare_gather_site() and accumulate_gather()
@@ -69,9 +40,6 @@
 // wait_general_gather()  Wait for receives to finish, ensuring that the
 //                          data have actually arrived,
 //                          and set pointers to received data
-// cleanup_general_gather()
-//                        Free all the buffers that were allocated
-//                          NB: The gathered data may soon disappear
 #include <time.h>
 #include "generic_includes.h"
 
@@ -133,6 +101,7 @@ void initialize_machine(int *argc, char ***argv) {
 // Normal exit for scalar processes
 void normal_exit(int status) {
   time_stamp("exit");
+  fflush(stdout);
   exit(status);
 }
 
@@ -148,97 +117,6 @@ void terminate(int status) {
 static char name[]="Scalar processor";
 char* machine_type() {
   return name;
-}
-
-// Return this node number
-int mynode() {
-  return 0;
-}
-
-// Return number of nodes
-int numnodes() {
-  return 1;
-}
-
-// Synchronize all nodes
-void g_sync() {
-}
-
-// Sum signed integer over all nodes
-void g_intsum(int *ipt) {
-}
-
-// Sum unsigned 32-bit integer type
-void g_uint32sum(u_int32type *pt) {
-}
-
-// Sum Real over all nodes
-void g_floatsum(Real *fpt) {
-}
-
-// Sum a vector of Reals over all nodes
-void g_vecfloatsum(Real *fpt, int length) {
-}
-
-// Sum double over all nodes
-void g_doublesum(double *dpt) {
-}
-
-// Sum a vector of doubles over all nodes
-void g_vecdoublesum(double *dpt, int ndoubles) {
-}
-
-// Sum complex over all nodes
-void g_complexsum(complex *cpt) {
-}
-
-// Sum a vector of complex over all nodes
-void g_veccomplexsum(complex *cpt, int ncomplex) {
-}
-
-// Sum double_complex over all nodes
-void g_dcomplexsum(double_complex *cpt) {
-}
-
-// Sum a vector of double_complex over all nodes
-void g_vecdcomplexsum(double_complex *cpt, int ncomplex) {
-}
-
-// Global exclusive or acting on u_int32type
-void g_xor32(u_int32type *pt) {
-}
-
-// Find maximum of Real over all nodes
-void g_floatmax(Real *fpt) {
-}
-
-// Find maximum of double over all nodes
-void g_doublemax(double *dpt) {
-}
-// -----------------------------------------------------------------
-
-
-
-// -----------------------------------------------------------------
-// Broadcasts
-// Broadcast Real from node zero
-void broadcast_float(Real *fpt) {
-}
-
-// Broadcast double from node zero
-void broadcast_double(double *dpt) {
-}
-
-// Broadcast generic-precision complex number from node zero
-void broadcast_complex(complex *cpt) {
-}
-
-// Broadcast double-precision complex number from node zero
-void broadcast_dcomplex(double_complex *cpt) {
-}
-
-// Broadcast bytes from node 0 to all others
-void broadcast_bytes(char *buf, int size) {
 }
 // -----------------------------------------------------------------
 
@@ -303,7 +181,7 @@ double dclock() {
 #endif
 
 // Print time stamp
-void time_stamp(char *msg) {
+void time_stamp(const char *msg) {
   time_t time_stamp;
 
   time(&time_stamp);
@@ -429,7 +307,7 @@ int make_gather(
   if (n_gathers > gather_array_len) {
     gather_array_len = n_gathers;
     gather_array = realloc(gather_array,
-                           gather_array_len * sizeof(*gather_array));
+                           sizeof(*gather_array) * gather_array_len);
   }
 
   dir = n_gathers - 1;  // Index of gather we are working on
@@ -628,22 +506,6 @@ msg_tag* declare_strided_gather(
     }
   }
   return NULL;
-}
-
-// Allocate buffers for gather
-void prepare_gather(msg_tag *mtag) {
-}
-
-// Actually execute the gather using mtag returned by start_gather_site
-void do_gather(msg_tag *mtag) {
-}
-
-// Wait for gather to finish
-void wait_gather(msg_tag *mtag) {
-}
-
-// Free buffers associated with message tag
-void cleanup_gather(msg_tag *mtag) {
 }
 // -----------------------------------------------------------------
 
@@ -968,9 +830,5 @@ msg_tag* start_general_gather_field(
 // Wait for a general gather to complete
 void wait_general_gather(msg_tag *mtag) {
   g_gather_flag = 0;
-}
-
-// Free memory associated with general gather
-void cleanup_general_gather(msg_tag *mtag) {
 }
 // -----------------------------------------------------------------

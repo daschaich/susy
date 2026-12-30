@@ -214,7 +214,7 @@ void sort_four_gathers(int index) {
 // Used by make_gather for nearest neighbor gathers
 static void neighbor_coords_special(
   int x, int t,                     // Coordinates of site
-  int *dirpt,                       // Direction (eg XUP)
+  int *dirpt,                       // Direction (e.g., XUP)
   int fb,                           // Forwards/backwards
   int *x2p, int *t2p)               // Pointers to coordinates of neighbor
 {
@@ -300,7 +300,7 @@ int make_gather(
   if (n_gathers > gather_array_len) {
     gather_array_len = n_gathers;
     gather_array = realloc(gather_array,
-                           gather_array_len * sizeof(*gather_array));
+                           sizeof(*gather_array) * gather_array_len);
   }
 
   dir = n_gathers - 1;  // Index of gather we are working on
@@ -514,7 +514,7 @@ msg_tag* declare_gather_site(
   char **dest)   /* one of the vectors of pointers */
 {
   return declare_strided_gather((char *)lattice + field, sizeof(site), size,
-         index, parity, dest);
+                                index, parity, dest);
 }
 
 // Old style gather routine: declare and start in one call
@@ -678,7 +678,7 @@ void declare_accumulate_gather_site(
   char **dest)   /* one of the vectors of pointers */
 {
   declare_accumulate_strided_gather(mmtag, (char *)lattice + field,
-             sizeof(site), size, index, parity, dest);
+                                    sizeof(site), size, index, parity, dest);
 }
 
 // Declare and merge gather from an array of fields
@@ -692,8 +692,8 @@ void declare_accumulate_gather_field(
          one of EVEN, ODD or EVENANDODD. */
   char **dest)   /* one of the vectors of pointers */
 {
-  declare_accumulate_strided_gather(mmtag, (char *)field, size, size, index, parity,
-             dest);
+  declare_accumulate_strided_gather(mmtag, (char *)field, size, size, index,
+                                    parity, dest);
 }
 // -----------------------------------------------------------------
 
@@ -726,7 +726,7 @@ msg_tag* start_general_strided_gather(
   char *field,          /* source buffer aligned to desired field */
   int stride,           /* bytes between fields in source buffer */
   int size,   /* size in bytes of the field (eg sizeof(vector))*/
-  int *displacement,  /* displacement to gather from. four components */
+  int *displacement,  /* displacement to gather from. two components */
   int subl,   /* subl of sites whose neighbors we gather.
          It is EVENANDODD, if all sublattices are done. */
   char **dest)   /* one of the vectors of pointers */
@@ -780,25 +780,25 @@ msg_tag* start_general_strided_gather(
 msg_tag* start_general_gather_site(
   field_offset field, /* which field? Some member of structure "site" */
   int size,   /* size in bytes of the field (eg sizeof(vector))*/
-  int *displacement,  /* displacement to gather from. four components */
+  int *displacement,  /* displacement to gather from. two components */
   int parity,   /* parity of sites to which we gather.
          one of EVEN, ODD or EVENANDODD. */
   char **dest)   /* one of the vectors of pointers */
 {
   return start_general_strided_gather((char *)lattice + field, sizeof(site),
-               size, displacement, parity, dest);
+                                      size, displacement, parity, dest);
 }
 
 msg_tag* start_general_gather_field(
   void *field,         /* which field? Pointer returned by malloc() */
   int size,   /* size in bytes of the field (eg sizeof(vector))*/
-  int *displacement,  /* displacement to gather from. four components */
+  int *displacement,  /* displacement to gather from. two components */
   int parity,   /* parity of sites to which we gather.
          one of EVEN, ODD or EVENANDODD. */
   char **dest)   /* one of the vectors of pointers */
 {
   return start_general_strided_gather((char *)field, size, size,
-               displacement, parity, dest);
+                                      displacement, parity, dest);
 }
 
 // Wait for a general gather to complete
