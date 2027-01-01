@@ -70,6 +70,7 @@ double update_gauge_step(Real eps, Real *norm_phi) {
       *norm_phi += scalar_force(eps * LAMBDA);
     }
   }
+  *norm_phi /= n;
   return (norm / n);
 }
 // -----------------------------------------------------------------

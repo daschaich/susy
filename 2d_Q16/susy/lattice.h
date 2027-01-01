@@ -117,7 +117,7 @@ EXTERN Real ampdeg, *amp, *shift;
 EXTERN Real ampdeg4, *amp4, *shift4;
 EXTERN Real ampdeg8, *amp8, *shift8;
 EXTERN int Nroot, Norder;
-EXTERN Real gnorm, phi_norm,*fnorm, max_gf, max_phif, *max_ff; //---edited with phi
+EXTERN Real gnorm, phi_norm, *fnorm, max_gf, max_phif, *max_ff;
 
 // Each node maintains a structure with the pseudorandom number
 // generator state
