@@ -86,7 +86,7 @@ void compute_DmuBos() {
 
 // -----------------------------------------------------------------
 // For the gauge action and force, compute at each site
-//   U_mu(x) * U_mu(x + mu) - U_nu(x) * U_mu(x + nu)
+//   U_mu(x) * U_nu(x + mu) - U_nu(x) * U_mu(x + nu)
 // Use tempmat and tempmat2 as temporary storage
 void compute_Fmunu() {
   register int i;
@@ -186,7 +186,7 @@ double gauge_action(int do_det) {
 
 
 // -----------------------------------------------------------------
-// Scalar action
+// Scalar action --- assume all commutators have been updated
 double scalar_action(int do_det) {
   register int i, mu;
   register site *s;

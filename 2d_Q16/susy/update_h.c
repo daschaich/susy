@@ -16,8 +16,6 @@ double gauge_force(Real eps) {
   register int i, mu, nu;
   register site *s;
   char **local_pt[2][2];
-  //---edited----- char **local_pt[2][2];
-  //char **local_pt[2][3];
   int a, b, gather, flip = 0, index, next;
   double returnit = 0.0, tr;
   complex tc;
@@ -112,7 +110,7 @@ double gauge_force(Real eps) {
   }
 
   // Overall factor of C2 on all d^2 contributions
-  if (C2 - 1.0 > IMAG_TOL) {
+  if (fabs(C2 - 1.0) > IMAG_TOL) {
     FORALLSITES(i, s) {
       FORALLDIR(mu)
         scalar_mult_matrix(&(s->f_U[mu]), C2, &(s->f_U[mu]));
@@ -125,7 +123,7 @@ double gauge_force(Real eps) {
   //2[U_b(n + µ_c )Fbar_cb (n) + Fbar_ac (n − µ_a )U_a (n − µ_a)]^T
   for (mu = 0; mu < 2; mu++) {
     local_pt[0][mu] = gen_pt[mu];
-    local_pt[1][mu] = gen_pt[2 + mu]; //
+    local_pt[1][mu] = gen_pt[2 + mu];
   }
   mat[0] = tempmat;
   mat[1] = tempmat2;
@@ -165,9 +163,6 @@ double gauge_force(Real eps) {
                                          EVENANDODD, local_pt[gather][0]); // local_pt[gather][0]=U_b(n+a)
 
         next = plaq_index[a][b];
-
-     //   node0_printf("a,b = %d,%d and indexab = %d \n",a,b,index);
-
         FORALLSITES(i, s) {
           if (a > b) {
             scalar_mult_matrix(&(Fmunu[next][i]), -1.0, &tmat); // tmat=-F[index]
@@ -258,34 +253,28 @@ double gauge_force(Real eps) {
       cleanup_gather(tag0[0]);
   }
 
-
-// Only compute susy-breaking scalar potential term if bmass non-zero
+  // Only compute susy-breaking scalar potential term if bmass non-zero
   if (bmass > IMAG_TOL) {
     Real dmu;
 #ifdef EIG_POT
-    dmu =  2.0 * bmass * bmass;
+    dmu = 2.0 * bmass * bmass;
 #else
-    Real tr;
+    // TODO: Factors of one_ov_N both here and below...
     dmu = 2.0 * one_ov_N * bmass * bmass;
-
-   //dmu = 0.0; // edited
 #endif
 
     FORALLSITES(i, s) {
       FORALLDIR(mu) {
 #ifdef EIG_POT
         // Ubar_a(x) [U_a(x) Ubar_a(x) - I]
-
         mult_na(&(s->link[mu]), &(s->link[mu]), &tmat);
         scalar_add_diag(&tmat, -1.0);
         scalar_mult_an_sum(&(s->link[mu]), &tmat, dmu, &(s->f_U[mu]));
-
 #else
         // Ubar_a(x) (Tr[U_a(x) Ubar_a(x)] / N - 1)
-
         tr = one_ov_N * realtrace(&(s->link[mu]), &(s->link[mu])) - 1.0;
         tr *= dmu;
-        scalar_mult_sum_adj_matrix(&(s->link[mu]), tr, &(s->f_U[mu])); // f_U[NUMLINK])
+        scalar_mult_sum_adj_matrix(&(s->link[mu]), tr, &(s->f_U[mu]));
 
 #endif
       }
@@ -316,27 +305,20 @@ double gauge_force(Real eps) {
 
 
 
+// -----------------------------------------------------------------
 // Scalar force contribution phi
 double scalar_force(Real eps) {
   register int i, mu;
   register site *s;
   double returnit = 0.0, tr;
   matrix tmat;
-
   msg_tag *tag_link, *tag_phi, *tag_varphi;
-
-  // Zero force collectors
-  FORALLSITES(i, s) {
-    clear_mat(&(s->f_phi));
-    clear_mat(&(s->f_varphi));
-  }
-
 
   FORALLSITES(i, s) {
     // (1.0) contribution from 1/2*phi_comm^2, DmuUmu*phi_comm,
     // [phi^bar,phi]*[varphi^bar,varphi],-2|[varphi,phi]|^2  wrt phi
     // phi_comm phibar - phibar phi_comm
-    mult_na_sum(&(phi_comm[i]), &(s->phi), &(s->f_phi));
+    mult_na(&(phi_comm[i]), &(s->phi), &(s->f_phi));    // Initialize
     mult_an_dif(&(s->phi), &(phi_comm[i]), &(s->f_phi));
 
     // DmuUmu phibar - phibar phi_comm
@@ -352,7 +334,7 @@ double scalar_force(Real eps) {
     scalar_mult_sum_matrix(&tmat, 2.0, &(s->f_phi)); // c = c + s * b => f_U[mu] = f_U[mu]
 
     // Same as above, with phi <--> varphi
-    mult_na_sum(&(varphi_comm[i]), &(s->varphi), &(s->f_varphi));
+    mult_na(&(varphi_comm[i]), &(s->varphi), &(s->f_varphi));    // Initialize
     mult_an_dif(&(s->varphi),&(varphi_comm[i]), &(s->f_varphi));
 
     mult_na_sum(&(DmuUmu[i]), &(s->varphi), &(s->f_varphi));
@@ -371,7 +353,7 @@ double scalar_force(Real eps) {
 // (3.0) Contribution from -2|Dmu phi|^2 to phi force
 // (4.0) Contribution from -2|Dmu varphi|^2 to varphi force
 
-FORALLDIR(mu) {
+  FORALLDIR(mu) {
 
     // -------------------------------------------------
     // 1. Gather backward link U_mu(n-mu)
@@ -423,7 +405,6 @@ FORALLDIR(mu) {
     // -------------------------------------------------
 
     FORALLSITES(i, s) {
-
         mult_an((matrix *)(gen_pt[3][i]),
                 (matrix *)(gen_pt[0][i]), &tmat);
 
@@ -443,32 +424,27 @@ FORALLDIR(mu) {
 #ifdef EIG_POT
     dmu = 2.0 * bmass * bmass;
 #else
-    Real trp,trv;
+    // TODO: Factors of one_ov_N both here and below...
     dmu = 2.0 * one_ov_N * bmass * bmass;
 #endif
 
     FORALLSITES(i, s) {
-     // FORALLDIR(mu) {
 #ifdef EIG_POT
-        // Ubar_a(x) [U_a(x) Ubar_a(x) - I]
-        mult_na(&(s->phi), &(s->phi), &tmat);
-        scalar_add_diag(&tmat, -1.0);
-        scalar_mult_an_sum(&(s->phi), &tmat, dmu, &(s->f_phi));
+      mult_na(&(s->phi), &(s->phi), &tmat);
+      scalar_add_diag(&tmat, -1.0);
+      scalar_mult_an_sum(&(s->phi), &tmat, dmu, &(s->f_phi));
 
-        // Ubar_a(x) [U_a(x) Ubar_a(x) - I]
-        mult_na(&(s->varphi), &(s->varphi), &tmat);
-        scalar_add_diag(&tmat, -1.0);
-        scalar_mult_an_sum(&(s->varphi), &tmat, dmu, &(s->f_varphi));
+      mult_na(&(s->varphi), &(s->varphi), &tmat);
+      scalar_add_diag(&tmat, -1.0);
+      scalar_mult_an_sum(&(s->varphi), &tmat, dmu, &(s->f_varphi));
 #else
-        // Ubar_a(x) (Tr[U_a(x) Ubar_a(x)] / N - 1)
-        trp =  one_ov_N * realtrace(&(s->phi), &(s->phi)) - 1.0;
-        trp *= dmu;
-        scalar_mult_sum_adj_matrix(&(s->phi), trp, &(s->f_phi)); // f_U[NUMLINK])
-        trv =  one_ov_N * realtrace(&(s->varphi), &(s->varphi)) - 1.0;
-        trv *= dmu;
-        scalar_mult_sum_adj_matrix(&(s->varphi), trv, &(s->f_varphi)); // f_U[NUMLINK])
+      tr =  one_ov_N * realtrace(&(s->phi), &(s->phi)) - 1.0;
+      tr *= dmu;
+      scalar_mult_sum_adj_matrix(&(s->phi), tr, &(s->f_phi));
+      tr =  one_ov_N * realtrace(&(s->varphi), &(s->varphi)) - 1.0;
+      tr *= dmu;
+      scalar_mult_sum_adj_matrix(&(s->varphi), tr, &(s->f_varphi));
 #endif
-      //}
     }
   }
 
@@ -479,22 +455,18 @@ FORALLDIR(mu) {
   tr = kappa * eps;  // eps = stepsize
 
   FORALLSITES(i, s) {
-      scalar_mult_dif_adj_matrix(&(s->f_phi), tr, &(s->mom_phi));                       //       c <-- c - s * bdag
-      scalar_mult_dif_adj_matrix(&(s->f_varphi), tr, &(s->mom_varphi));
+    scalar_mult_dif_adj_matrix(&(s->f_phi), tr, &(s->mom_phi));
+    scalar_mult_dif_adj_matrix(&(s->f_varphi), tr, &(s->mom_varphi));
 
-      returnit += realtrace(&(s->f_phi), &(s->f_phi));                        //
-      returnit += realtrace(&(s->f_varphi), &(s->f_varphi));
+    returnit += realtrace(&(s->f_phi), &(s->f_phi));
+    returnit += realtrace(&(s->f_varphi), &(s->f_varphi));
   }
   g_doublesum(&returnit);
   returnit *= kappa * kappa;
 
-  // Add in force from separate determinant term if kappa_u1 non-zero
-  //if (kappa_u1 > IMAG_TOL)
-    //returnit += det_force(eps);
-
   return (eps * sqrt(returnit) / volume);
-
 }
+// -----------------------------------------------------------------
 
 
 

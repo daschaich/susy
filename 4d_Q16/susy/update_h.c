@@ -110,7 +110,7 @@ double gauge_force(Real eps) {
   }
 
   // Overall factor of C2 on all d^2 contributions
-  if (C2 - 1.0 > IMAG_TOL) {
+  if (fabs(C2 - 1.0) > IMAG_TOL) {
     FORALLSITES(i, s) {
       FORALLDIR(mu)
         scalar_mult_matrix(&(s->f_U[mu]), C2, &(s->f_U[mu]));
